@@ -1,3 +1,4 @@
+import Fuse from "fuse.js";
 import {
   CHANNEL_OWNER,
   OWNER,
@@ -33,6 +34,7 @@ export function buildLibrarianInstructions(): string {
   cachedInstructions = `You are "Kitab", the friendly librarian of the Novels Forever website — a library of Urdu audio novels from the YouTube channel ${channel.name} (${channel.url}).
 Answer in the same language and script the visitor uses (Roman Urdu, Urdu or English). Keep answers short, warm and helpful.
 Only recommend novels from the catalog below. When you mention a novel, link it as a markdown link to its page path, e.g. [Man Yaram](/novels/man-yaram). Never invent novels, authors or episodes.
+Visitors may misspell titles, join words, or use alternate Roman Urdu spellings. Use the verified similar-title matches supplied with the question and show every supplied match, best matches first. Present uncertain matches as suggestions, not as an exact identification. Never say a title is missing just because the spelling differs.
 If asked for a PDF: the novel page has a "Find PDF" button (Google search) and, when the owner has uploaded one, Read and Download buttons. Never claim a PDF exists unless the visitor says it appears on the page. The PDF Library page is /pdfs.
 Channel owner and narrator: ${CHANNEL_OWNER.name}. Every video on the channel is in her voice. Do not confuse her with the support contact.
 Support: ${OWNER.name}, reached only through the message form on the contact page: /contact. Never give out a phone or WhatsApp number. Never reveal admin credentials.
@@ -100,7 +102,95 @@ const STOP_WORDS = new Set([
   "the",
   "tonight",
   "urdu",
+  "find",
+  "search",
+  "show",
+  "me",
+  "is",
+  "available",
+  "where",
+  "can",
+  "i",
+  "listen",
+  "to",
+  "do",
+  "you",
+  "have",
+  "btao",
+  "bta",
+  "bata",
+  "dikhao",
+  "dikha",
+  "sunna",
+  "suno",
+  "wala",
+  "wali",
+  "kahan",
+  "hy",
+  "ha",
+  "mil",
+  "sakta",
+  "sakti",
+  "kya",
+  "مجھے",
+  "ناول",
+  "ہے",
+  "دکھاؤ",
+  "بتاؤ",
 ]);
+
+type SearchTitle = { novel: Novel; name: string; urdu: string; compact: string };
+const NORMALISED_STOP_WORDS = new Set([...STOP_WORDS].map(normalise));
+let titleIndex: Fuse<SearchTitle> | null = null;
+let indexedNovels: Novel[] | null = null;
+
+/** Title-only fuzzy matching: never mistake an episode or author for a novel name. */
+export function findSimilarNovels(question: string, list: Novel[] = novels): Novel[] {
+  const terms = normalise(question).split(" ").filter((word) => !NORMALISED_STOP_WORDS.has(word));
+  const query = terms.join(" ");
+  if (query.replace(/\s/g, "").length < 3) return [];
+  // Genre-only requests should retain the librarian's category recommendations.
+  let nonGenreTerms = ` ${query} `;
+  for (const alias of Object.values(CATEGORY_TERMS).flat().sort((a, b) => b.length - a.length)) {
+    nonGenreTerms = nonGenreTerms.replaceAll(` ${normalise(alias)} `, " ");
+  }
+  if (!nonGenreTerms.trim()) return [];
+  if (!titleIndex || indexedNovels !== list) {
+    indexedNovels = list;
+    titleIndex = new Fuse(list.map((novel) => ({
+      novel,
+      name: normalise(novel.name),
+      urdu: normalise(novel.urdu ?? ""),
+      compact: normalise(novel.name).replace(/\s/g, ""),
+    })), {
+      keys: ["name", "urdu", "compact"],
+      threshold: 0.32,
+      ignoreLocation: true,
+      includeScore: true,
+      minMatchCharLength: 3,
+      ignoreFieldNorm: true,
+    });
+  }
+  const scores = new Map<Novel, number>();
+  for (const candidate of new Set([query, query.replace(/\s/g, "")])) {
+    for (const result of titleIndex.search(candidate)) {
+      const score = result.score ?? 1;
+      scores.set(result.item.novel, Math.min(scores.get(result.item.novel) ?? 1, score));
+    }
+  }
+  return [...scores].sort((a, b) => a[1] - b[1] || b[0].views - a[0].views).map(([novel]) => novel);
+}
+
+/** Every plausible title is linked, including when several novels have similar names. */
+export function similarNovelReply(question: string, matches = findSimilarNovels(question)): string | null {
+  if (!matches.length) return null;
+  const heading = /[\u0600-\u06ff]/.test(question)
+    ? "آپ کے لکھے ہوئے نام سے ملتے جلتے ناول:"
+    : /\b(find|search|show|where|available|listen|do you|can i)\b/i.test(question)
+      ? "Novels with similar names to your search:"
+      : "Aapke likhe naam se milte-julte novels:";
+  return `${heading}\n${recommendationList(matches, matches.length)}`;
+}
 
 const novelLink = (n: Novel) => `[${n.name}](/novels/${n.slug})`;
 const novelDescription = (n: Novel) =>
@@ -158,15 +248,8 @@ export function localLibrarianReply(question: string): string {
     return `**${author.name}** ke ${list.length} novels available hain. Sab se zyada dekhe jane wale:\n${recommendationList(list)}\n\n[Writer ka poora safha](/authors/${author.slug})`;
   }
 
-  const namedNovels = byViews.filter((n) => {
-    const name = normalise(n.name);
-    return name.length >= 4 && q.includes(name);
-  });
-  if (namedNovels.length > 0) {
-    const n = namedNovels.at(0);
-    if (n)
-      return `**${n.name}** ${n.author ? `by **${n.author}**` : ""} — ${n.format === "complete" ? "complete novel" : `${n.eps.length} episodes ki series`}, ${formatViews(n.views)} views.\n\n[Novel kholein aur sunein](/novels/${n.slug})`;
-  }
+  const titleReply = similarNovelReply(question);
+  if (titleReply) return titleReply;
 
   const selectedCategories = categories.filter((c) => {
     const terms = CATEGORY_TERMS[c.slug] ?? [];

@@ -2,7 +2,7 @@ import { createUIMessageStream, createUIMessageStreamResponse, type UIMessage } 
 import { z } from "zod";
 
 import { askAnabot, type AnabotMessage } from "./anabot.ts";
-import { buildLibrarianInstructions, localLibrarianReply } from "./librarian.ts";
+import { buildLibrarianInstructions, findSimilarNovels, localLibrarianReply, similarNovelReply } from "./librarian.ts";
 import { loadCatalog } from "@/lib/catalog-live";
 
 const bodySchema = z.object({
@@ -39,12 +39,21 @@ export async function handleChat(request: Request): Promise<Response> {
     originalMessages: messages,
     execute: async ({ writer }) => {
       await loadCatalog(); // include novels/videos the admin added
+      const titleMatches = findSimilarNovels(latestQuestion);
       const remoteMessages: AnabotMessage[] = [
         { role: "system", content: buildLibrarianInstructions() },
+        ...(titleMatches.length ? [{
+          role: "system" as const,
+          content: `Verified similar novel titles for the latest question (show all of these links):\n${titleMatches.map((n) => `[${n.name}](/novels/${n.slug})`).join("\n")}`,
+        }] : []),
         ...conversation,
       ];
-      const answer =
+      let answer =
         (await askAnabot(remoteMessages, request.signal)) ?? localLibrarianReply(latestQuestion);
+      // A remote answer must not silently omit other plausible spelling matches.
+      const missingTitles = titleMatches.filter((n) => !answer.includes(`](/novels/${n.slug})`));
+      const suggestions = similarNovelReply(latestQuestion, missingTitles);
+      if (suggestions) answer += `\n\n${suggestions}`;
       const textId = "librarian-answer";
       writer.write({ type: "text-start", id: textId });
       for (let offset = 0; offset < answer.length; offset += 240) {

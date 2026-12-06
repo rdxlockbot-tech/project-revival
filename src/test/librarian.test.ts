@@ -1,10 +1,49 @@
 import { describe, expect, it } from "vitest";
 
 import { extractAnabotText } from "@/lib/ai/anabot";
-import { buildLibrarianInstructions, localLibrarianReply } from "@/lib/ai/librarian";
+import { buildLibrarianInstructions, findSimilarNovels, localLibrarianReply, similarNovelReply } from "@/lib/ai/librarian";
 import { novels } from "@/lib/catalog";
 
 describe("Vercel-compatible librarian", () => {
+  it("finds a real title despite missing letters and alternate Roman Urdu spelling", () => {
+    expect(findSimilarNovels("mujhe man yram novel dikhao").map((n) => n.slug)).toContain("man-yaram");
+  });
+
+  it("finds titles even when their words are joined", () => {
+    expect(findSimilarNovels("manyaram").map((n) => n.slug)).toContain("man-yaram");
+  });
+
+  it("returns every similar title, ranked with the exact title first", () => {
+    const base = novels.find((n) => n.slug === "man-yaram");
+    if (!base) throw new Error("Expected Man Yaram in the real catalog");
+    const list = [
+      { ...base, name: "Man Yaram", slug: "exact", views: 1 },
+      { ...base, name: "Mann Yaram", slug: "variant", views: 99 },
+      { ...base, name: "Man Yaram Returns", slug: "sequel", views: 10 },
+      { ...base, name: "Unrelated Story", slug: "unrelated" },
+    ];
+    const matches = findSimilarNovels("Man Yaram", list);
+    expect(matches.at(0)?.slug).toBe("exact");
+    expect(new Set(matches.map((n) => n.slug))).toEqual(new Set(["exact", "variant", "sequel"]));
+    const reply = similarNovelReply("Man Yaram", matches);
+    for (const n of matches) expect(reply).toContain(`](/novels/${n.slug})`);
+    expect(matches.some((n) => n.slug === "unrelated")).toBe(false);
+  });
+
+  it("does not turn generic or unrelated questions into title matches", () => {
+    expect(findSimilarNovels("novels please")).toEqual([]);
+    expect(findSimilarNovels("romantic novels")).toEqual([]);
+    expect(findSimilarNovels("zzzxqqvvv")).toEqual([]);
+  });
+
+  it("matches the Urdu title with a small spelling error", () => {
+    const base = novels.at(0);
+    if (!base) throw new Error("Expected a nonempty catalog");
+    expect(findSimilarNovels("مجھے جننت کے پتے ناول دکھاؤ", [
+      { ...base, name: "Jannat Ke Pattay", urdu: "جنت کے پتے", slug: "jannat" },
+    ]).map((n) => n.slug)).toEqual(["jannat"]);
+  });
+
   it("gives the remote AI every novel page in the catalog", () => {
     const instructions = buildLibrarianInstructions();
     for (const novel of novels) expect(instructions).toContain(`/novels/${novel.slug}`);

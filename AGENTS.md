@@ -31,6 +31,8 @@ use the editor.
 
 ## Project Rules
 
+- **Librarian title matching:** Use the shared Fuse title index in `src/lib/ai/librarian.ts` for misspellings; supply verified matches to the remote agent and retain every matching link in its response so suggestions never depend solely on AI spelling guesses.
+
 - **Backend bridge & payments:** Both browser and server are bridged to the external main backend via `vite.config.ts` (`define` + `config.env` override, leaving auto-generated `src/integrations/supabase/client.ts` untouched) and `src/server.ts`. Use GetPay Live only (never re-add Safepay) and complete payments via `server_complete_getpay` with `GETPAY_DB_TOKEN` (never call `supabaseAdmin` against the external backend).
 - **Staff onboarding exclusion:** `ReaderOnboardingGate` must always skip users who hold `admin` or `helper` in `public.user_roles`.
 - **Browser verification:** Verify `/admin`, `/helping-zone`, and protected routes with `lovable auth-session` or a temporary test user granted the needed role in `public.user_roles` (cleaned up afterward) — never ask the user to log in manually or share passwords/unlock codes.
