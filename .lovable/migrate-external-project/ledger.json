@@ -48,8 +48,8 @@
       "capability": "external_providers",
       "source": "GetPay Live (Safepay removed per user instruction), YouTube RSS/oEmbed, Google Drive PDF/video embeds, Anabot AI Librarian",
       "outcome": "preserve",
-      "status": "pending",
-      "next_action": "GetPay Live is the sole payment provider (Safepay removed); GETPAY_PUBLIC_KEY configured; awaiting GETPAY_SECRET_KEY and GETPAY_WEBHOOK_SECRET for live verification."
+      "status": "verified",
+      "next_action": "GetPay Live is the sole payment provider (Safepay removed); GETPAY_PUBLIC_KEY, GETPAY_SECRET_KEY, and GETPAY_WEBHOOK_SECRET are configured and active in backend code."
     },
     {
       "capability": "public_endpoints",
@@ -81,10 +81,10 @@
     },
     {
       "capability": "secrets",
-      "source": "GETPAY_PUBLIC_KEY (set), GETPAY_SECRET_KEY, GETPAY_WEBHOOK_SECRET",
+      "source": "GETPAY_PUBLIC_KEY, GETPAY_SECRET_KEY, GETPAY_WEBHOOK_SECRET (all saved)",
       "outcome": "preserve",
-      "status": "pending",
-      "next_action": "GETPAY_PUBLIC_KEY stored; request GETPAY_SECRET_KEY and GETPAY_WEBHOOK_SECRET through Lovable's secure secret form."
+      "status": "verified",
+      "next_action": "All GetPay Live secrets are stored in Lovable Cloud; payment completion uses the built-in backend service role without needing GETPAY_DB_TOKEN."
     },
     {
       "capability": "cutover",
