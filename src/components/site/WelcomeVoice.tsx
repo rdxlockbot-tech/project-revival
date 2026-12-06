@@ -19,7 +19,7 @@ export function WelcomeVoice() {
 
     const audio = new Audio(media.welcomeAudio);
     audio.preload = "auto";
-    audio.volume = 0.9;
+    audio.volume = 0.75;
     let done = false;
     const events = ["pointerdown", "touchstart", "keydown"] as const;
 
