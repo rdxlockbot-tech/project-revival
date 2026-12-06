@@ -74,6 +74,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
       .eq("role", "admin")
       .maybeSingle();
     if (error || !isAdminRole(data?.role)) throw redirect({ to: "/" });
+    await refreshCatalog().catch(() => undefined);
   },
   head: () => ({
     meta: [

@@ -8,6 +8,13 @@
       "when": 1796558101591,
       "tag": "0000_novels_forever_full_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796563248728,
+      "tag": "0001_restrict_catalog_select_to_visible_or_admin",
+      "breakpoints": true
     }
   ]
 }

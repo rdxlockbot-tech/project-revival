@@ -5,11 +5,13 @@ import {
   getCatalogOverridesSnapshot,
   getNovel,
   slugify,
+  type CatalogCategoryRow,
   type CatalogNovelRow,
+  type CatalogOverrides,
   type CatalogVideoRow,
   type Novel,
 } from "@/lib/catalog";
-import { loadCatalog } from "@/lib/catalog-live";
+import { cacheCatalogOverrides, loadCatalog } from "@/lib/catalog-live";
 import { COVER_BUCKET, COVER_TYPES, MAX_COVER_BYTES } from "@/lib/covers";
 import { sourceOf } from "@/lib/video";
 
@@ -100,7 +102,62 @@ export const isNovelSlugTaken = (slug: string) =>
 
 const now = () => new Date().toISOString();
 
+/** Loads catalog overrides as the signed-in admin so hidden novels and videos remain visible. */
 export async function refreshCatalog() {
+  const [novelsRes, videosRes, catsRes, viewsRes] = await Promise.all([
+    supabase
+      .from("catalog_novels")
+      .select(
+        "slug, name, urdu, subtitle, author, cats, format, playlist, hidden, cover_url, cover_color, shelf, updated_at",
+      )
+      .order("slug")
+      .limit(5000),
+    supabase
+      .from("catalog_videos")
+      .select(
+        "video_id, novel_slug, title, ep, season, duration_sec, views, hidden, published_at, created_at, updated_at, source, share_url, thumb_url",
+      )
+      .order("created_at")
+      .limit(10000),
+    supabase
+      .from("catalog_categories")
+      .select("slug, name, created_at, updated_at")
+      .order("created_at")
+      .limit(500),
+    supabase.rpc("get_all_novel_views"),
+  ]);
+  if (!novelsRes.error && !videosRes.error && !catsRes.error) {
+    const categories = (catsRes.data ?? []) as CatalogCategoryRow[];
+    const novels = (novelsRes.data ?? []) as CatalogNovelRow[];
+    const videoRows = videosRes.data ?? [];
+    const stamps = [
+      ...novels.map((n) => n.updated_at ?? ""),
+      ...videoRows.map((v) => v.updated_at ?? ""),
+      ...categories.map((c) => c.updated_at ?? ""),
+    ].sort();
+    const siteViews: Record<string, number> = {};
+    let listens = 0;
+    for (const row of (viewsRes.data ?? []) as { novel_slug: string; views: number | string }[]) {
+      const n = Number(row.views) || 0;
+      siteViews[row.novel_slug] = n;
+      listens += n;
+    }
+    const videos: CatalogVideoRow[] = videoRows.map(({ updated_at: _u, ...v }) => ({
+      ...v,
+      duration_sec: Number(v.duration_sec) || 0,
+      views: Number(v.views) || 0,
+      source: v.source === "terabox" ? "terabox" : v.source === "gdrive" ? "gdrive" : "youtube",
+    }));
+    const overrides: CatalogOverrides = {
+      version: `admin:${novels.length}:${videoRows.length}:${categories.length}:${stamps[stamps.length - 1] ?? ""}:${listens}`,
+      novels,
+      videos,
+      categories,
+      siteViews,
+    };
+    cacheCatalogOverrides(overrides);
+    return;
+  }
   await loadCatalog({ fresh: true });
 }
 

@@ -52,3 +52,12 @@ export function loadCatalog(opts: { fresh?: boolean } = {}): Promise<CatalogOver
   inflight = pending;
   return pending;
 }
+
+/** Browser only: store an already-loaded snapshot (e.g. admin view with hidden rows). */
+export function cacheCatalogOverrides(value: CatalogOverrides) {
+  applyCatalogOverrides(value);
+  if (typeof window !== "undefined") {
+    loadedAt = Date.now();
+    inflight = Promise.resolve(value);
+  }
+}
