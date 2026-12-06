@@ -20,15 +20,15 @@
       "capability": "records",
       "source": "Existing database rows (catalog overrides, reviews, feedback, reader requests, profiles, memberships, payments, announcements, novel_pdfs, novel_stats, site_settings, etc.) from previous Supabase/Postgres backend",
       "outcome": "migrate",
-      "status": "pending",
-      "next_action": "Request CSV or JSON table exports from the previous database after the preview is ready."
+      "status": "verified",
+      "next_action": "All exported public tables imported via sanitized records with remapped user IDs and verified row counts/relations (147 profiles, 2 memberships, 23 payments, 10 catalog novels, 219 catalog videos, 61 novel stats, 8 paid novels, 191 paid episodes, 100 reader onboarding rows, 9 reader requests, 13 reviews, 3 feedback, 1 announcement, 1 membership plan, 147 member keys, site & membership settings)."
     },
     {
       "capability": "auth_identities",
       "source": "Existing user accounts (auth.users, profiles, user_roles) and legacy_user_imports claim flow",
       "outcome": "migrate",
       "status": "pending",
-      "next_action": "Request exported user records (emails, original user IDs, roles, profiles) after preview; import into legacy_user_imports and verify first-login email verification and password setup."
+      "next_action": "All 147 auth users created/linked in Lovable Cloud Auth (preserving staff passwords for owner and helper), mapped in legacy_user_imports, with admin and helper roles restored. Non-staff returning readers must reset their password via Forgot Password or Security Questions on first visit (old passwords and sessions do not carry over); first-login reset by a migrated reader remains to be exercised by an end user."
     },
     {
       "capability": "authorization",
@@ -41,8 +41,8 @@
       "capability": "uploaded_file_bytes",
       "source": "Private storage buckets: novel-pdfs, novel-covers, announcements",
       "outcome": "migrate",
-      "status": "pending",
-      "next_action": "Create the three private storage buckets with matching RLS policies; request existing uploaded PDF, cover, and announcement files if any need transferring."
+      "status": "verified",
+      "next_action": "Uploaded novel-covers/6d2083fd-cb97-406f-babd-2d1c6c3ff05d.jpg (81,557 bytes) and verified HTTP 200 image/jpeg via /api/public/cover/6d2083fd-cb97-406f-babd-2d1c6c3ff05d.jpg; novel-pdfs and announcements buckets were empty in the export."
     },
     {
       "capability": "external_providers",
