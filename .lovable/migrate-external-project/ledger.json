@@ -1,0 +1,104 @@
+{
+  "source": "code-archive",
+  "artifact": "project-migration-hub-main_3.zip",
+  "capabilities": [
+    {
+      "capability": "code",
+      "source": "TanStack Start React 19 application (Novels Forever), bundled catalog.json, media assets, PWA, and unit tests",
+      "outcome": "migrate",
+      "status": "in_progress",
+      "next_action": "Copy source routes, components, libraries, assets, and tests into the Lovable project while preserving pinned TanStack versions and removing hardcoded old backend URLs."
+    },
+    {
+      "capability": "schema",
+      "source": "26 PostgreSQL tables, RLS policies, RPC functions, triggers, and 3 storage buckets from drizzle/migrations/0000..0010",
+      "outcome": "migrate",
+      "status": "in_progress",
+      "next_action": "Enable Lovable Cloud and apply the consolidated schema migration and storage bucket setup."
+    },
+    {
+      "capability": "records",
+      "source": "Existing database rows (catalog overrides, reviews, feedback, reader requests, profiles, memberships, payments, announcements, novel_pdfs, novel_stats, site_settings, etc.) from previous Supabase/Postgres backend",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Request CSV or JSON table exports from the previous database after the preview is ready."
+    },
+    {
+      "capability": "auth_identities",
+      "source": "Existing user accounts (auth.users, profiles, user_roles) and legacy_user_imports claim flow",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Request exported user records (emails, original user IDs, roles, profiles) after preview; import into legacy_user_imports and verify first-login email verification and password setup."
+    },
+    {
+      "capability": "authorization",
+      "source": "RLS policies, user_roles (admin, helper, user), has_role(), owner_lock, single-device session guard, and route guards",
+      "outcome": "migrate",
+      "status": "in_progress",
+      "next_action": "Apply all RLS policies, grants, security-definer functions, and route guards in Lovable Cloud."
+    },
+    {
+      "capability": "uploaded_file_bytes",
+      "source": "Private storage buckets: novel-pdfs, novel-covers, announcements",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Create the three private storage buckets with matching RLS policies; request existing uploaded PDF, cover, and announcement files if any need transferring."
+    },
+    {
+      "capability": "external_providers",
+      "source": "Safepay, GetPay, YouTube RSS/oEmbed, Google Drive PDF/video embeds, Anabot AI Librarian",
+      "outcome": "preserve",
+      "status": "in_progress",
+      "next_action": "Preserve all provider integrations without changing providers; configure Safepay and GetPay secrets before live payment verification."
+    },
+    {
+      "capability": "public_endpoints",
+      "source": "/api/chat, /api/public/cover/$, /sitemap.xml, /robots.txt",
+      "outcome": "preserve",
+      "status": "in_progress",
+      "next_action": "Migrate all public API and metadata routes and verify responses."
+    },
+    {
+      "capability": "callbacks",
+      "source": "/api/public/safepay/return, /api/public/getpay/return, /reset-password, /login",
+      "outcome": "preserve",
+      "status": "in_progress",
+      "next_action": "Preserve return routes and update callback URLs in Safepay/GetPay dashboards at cutover."
+    },
+    {
+      "capability": "webhooks",
+      "source": "/api/public/safepay/webhook, /api/public/getpay/webhook",
+      "outcome": "preserve",
+      "status": "in_progress",
+      "next_action": "Preserve HMAC-verified webhook endpoints and update webhook URLs in Safepay/GetPay dashboards at cutover."
+    },
+    {
+      "capability": "schedules",
+      "source": "None detected",
+      "outcome": "not_applicable",
+      "status": "verified",
+      "next_action": "No scheduled cron jobs detected in source code."
+    },
+    {
+      "capability": "secrets",
+      "source": "SAFEPAY_API_KEY, SAFEPAY_SECRET_KEY, SAFEPAY_WEBHOOK_SECRET, SAFEPAY_ENV, GETPAY_PUBLIC_KEY, GETPAY_SECRET_KEY, GETPAY_WEBHOOK_SECRET, GETPAY_DB_TOKEN",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "Request provider secrets through Lovable's secure secret form before live payment verification."
+    },
+    {
+      "capability": "cutover",
+      "source": "Safepay and GetPay return/webhook URLs, custom domain / PWA manifest",
+      "outcome": "preserve",
+      "status": "pending",
+      "next_action": "Point Safepay and GetPay webhook/return URLs to the published Lovable app URL after verification."
+    },
+    {
+      "capability": "verification",
+      "source": "Build, typecheck, unit tests, routes, client runtime, CRUD in Lovable Cloud, auth/role isolation",
+      "outcome": "migrate",
+      "status": "pending",
+      "next_action": "Run unit tests, verify build logs, test live routes and database CRUD in headless browser."
+    }
+  ]
+}
