@@ -46,10 +46,10 @@
     },
     {
       "capability": "external_providers",
-      "source": "Safepay, GetPay, YouTube RSS/oEmbed, Google Drive PDF/video embeds, Anabot AI Librarian",
+      "source": "GetPay Live (Safepay removed per user instruction), YouTube RSS/oEmbed, Google Drive PDF/video embeds, Anabot AI Librarian",
       "outcome": "preserve",
       "status": "pending",
-      "next_action": "All providers preserved in code; AI Librarian (/api/chat) verified live; Safepay and GetPay await provider API and webhook secrets before live verification."
+      "next_action": "GetPay Live is the sole payment provider (Safepay removed); GETPAY_PUBLIC_KEY configured; awaiting GETPAY_SECRET_KEY and GETPAY_WEBHOOK_SECRET for live verification."
     },
     {
       "capability": "public_endpoints",
@@ -60,17 +60,17 @@
     },
     {
       "capability": "callbacks",
-      "source": "/api/public/safepay/return, /api/public/getpay/return, /reset-password, /login",
+      "source": "/api/public/getpay/return, /reset-password, /login",
       "outcome": "preserve",
       "status": "pending",
-      "next_action": "Return routes preserved; update Safepay and GetPay return URLs to the published Lovable app URL at cutover."
+      "next_action": "GetPay return route preserved; update GetPay return URL to the published Lovable app URL at cutover."
     },
     {
       "capability": "webhooks",
-      "source": "/api/public/safepay/webhook, /api/public/getpay/webhook",
+      "source": "/api/public/getpay/webhook",
       "outcome": "preserve",
       "status": "pending",
-      "next_action": "HMAC-verified webhook routes preserved and return 503 safely while secrets are unconfigured; add webhook secrets and update dashboard URLs at cutover."
+      "next_action": "GetPay HMAC-verified webhook preserved; add GETPAY_WEBHOOK_SECRET and update GetPay webhook URL at cutover."
     },
     {
       "capability": "schedules",
@@ -81,17 +81,17 @@
     },
     {
       "capability": "secrets",
-      "source": "SAFEPAY_API_KEY, SAFEPAY_SECRET_KEY, SAFEPAY_WEBHOOK_SECRET, SAFEPAY_ENV, GETPAY_PUBLIC_KEY, GETPAY_SECRET_KEY, GETPAY_WEBHOOK_SECRET, GETPAY_DB_TOKEN",
+      "source": "GETPAY_PUBLIC_KEY (set), GETPAY_SECRET_KEY, GETPAY_WEBHOOK_SECRET",
       "outcome": "preserve",
       "status": "pending",
-      "next_action": "Request provider secrets through Lovable's secure secret form before live payment verification."
+      "next_action": "GETPAY_PUBLIC_KEY stored; request GETPAY_SECRET_KEY and GETPAY_WEBHOOK_SECRET through Lovable's secure secret form."
     },
     {
       "capability": "cutover",
-      "source": "Safepay and GetPay return/webhook URLs, custom domain / PWA manifest",
+      "source": "GetPay return/webhook URLs, custom domain / PWA manifest",
       "outcome": "preserve",
       "status": "pending",
-      "next_action": "Point Safepay and GetPay webhook/return URLs to the published Lovable app URL after verification."
+      "next_action": "Point GetPay webhook and return URLs to the published Lovable app URL after verification."
     },
     {
       "capability": "verification",

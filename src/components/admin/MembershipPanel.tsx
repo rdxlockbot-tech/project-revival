@@ -274,7 +274,7 @@ function SettingsEditor() {
         </Field>
         <p className="text-xs text-muted-foreground sm:col-span-2">
           <MessageCircle className="mr-1 inline h-3.5 w-3.5" />
-          Readers pay online with Safepay and their plan starts by itself. The WhatsApp number is
+          Readers pay online with GetPay and their plan starts by itself. The WhatsApp number is
           shown on the plans page for help. The free trial starts when a reader first opens the
           plans page.
         </p>

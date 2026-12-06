@@ -1,6 +1,7 @@
 // Server-only GetPay helpers (hosted checkout + signed webhooks).
 // Keys decide the environment: gp_pk_test_... / gp_sk_test_... never mix with live keys.
 const API = "https://getpay.pk";
+const GETPAY_LIVE_PUBLIC_KEY = "gp_pk_live_79PNF5QL6BVFSTWPZ68MQ8";
 
 /** Statuses that mean the money is really in: fulfil only on these. */
 export const PAID_STATUSES = new Set(["PAID", "COMPLETED"]);
@@ -10,7 +11,10 @@ export const MAX_SKEW_SECONDS = 300;
 
 export function getpayKeys() {
   return {
-    public: process.env["GETPAY_PUBLIC_KEY"] ?? "",
+    public:
+      process.env["GETPAY_PUBLIC_KEY"] ||
+      import.meta.env["VITE_GETPAY_PUBLIC_KEY"] ||
+      GETPAY_LIVE_PUBLIC_KEY,
     secret: process.env["GETPAY_SECRET_KEY"] ?? "",
     webhook: process.env["GETPAY_WEBHOOK_SECRET"] ?? "",
   };

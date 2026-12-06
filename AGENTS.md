@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project Rules
+
+- **Payments:** Use GetPay Live only; do not re-add Safepay routes or UI. Complete GetPay payments server-side via Lovable Cloud's service role (`supabaseAdmin`) with `GETPAY_DB_TOKEN` only as an optional fallback.
+- **Staff onboarding exclusion:** `ReaderOnboardingGate` must always skip users who hold `admin` or `helper` in `public.user_roles`.
+- **Browser verification:** Verify `/admin`, `/helping-zone`, and protected routes with `lovable auth-session` or a temporary test user granted the needed role in `public.user_roles` (cleaned up afterward) — never ask the user to log in manually or share passwords/unlock codes.

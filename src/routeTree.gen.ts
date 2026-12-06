@@ -35,8 +35,6 @@ import { Route as ReaderReadSlugRouteImport } from './routes/_reader/read.$slug'
 import { Route as ApiPublicCoverSplatRouteImport } from './routes/api/public/cover.$'
 import { Route as ApiPublicGetpayReturnRouteImport } from './routes/api/public/getpay/return'
 import { Route as ApiPublicGetpayWebhookRouteImport } from './routes/api/public/getpay/webhook'
-import { Route as ApiPublicSafepayReturnRouteImport } from './routes/api/public/safepay/return'
-import { Route as ApiPublicSafepayWebhookRouteImport } from './routes/api/public/safepay/webhook'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -167,16 +165,6 @@ const ApiPublicGetpayWebhookRoute = ApiPublicGetpayWebhookRouteImport.update({
   path: '/api/public/getpay/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicSafepayReturnRoute = ApiPublicSafepayReturnRouteImport.update({
-  id: '/api/public/safepay/return',
-  path: '/api/public/safepay/return',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicSafepayWebhookRoute = ApiPublicSafepayWebhookRouteImport.update({
-  id: '/api/public/safepay/webhook',
-  path: '/api/public/safepay/webhook',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof ReaderIndexRoute
@@ -203,8 +191,6 @@ export interface FileRoutesByFullPath {
   '/api/public/cover/$': typeof ApiPublicCoverSplatRoute
   '/api/public/getpay/return': typeof ApiPublicGetpayReturnRoute
   '/api/public/getpay/webhook': typeof ApiPublicGetpayWebhookRoute
-  '/api/public/safepay/return': typeof ApiPublicSafepayReturnRoute
-  '/api/public/safepay/webhook': typeof ApiPublicSafepayWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof ReaderIndexRoute
@@ -231,8 +217,6 @@ export interface FileRoutesByTo {
   '/api/public/cover/$': typeof ApiPublicCoverSplatRoute
   '/api/public/getpay/return': typeof ApiPublicGetpayReturnRoute
   '/api/public/getpay/webhook': typeof ApiPublicGetpayWebhookRoute
-  '/api/public/safepay/return': typeof ApiPublicSafepayReturnRoute
-  '/api/public/safepay/webhook': typeof ApiPublicSafepayWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -262,8 +246,6 @@ export interface FileRoutesById {
   '/api/public/cover/$': typeof ApiPublicCoverSplatRoute
   '/api/public/getpay/return': typeof ApiPublicGetpayReturnRoute
   '/api/public/getpay/webhook': typeof ApiPublicGetpayWebhookRoute
-  '/api/public/safepay/return': typeof ApiPublicSafepayReturnRoute
-  '/api/public/safepay/webhook': typeof ApiPublicSafepayWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -292,8 +274,6 @@ export interface FileRouteTypes {
     | '/api/public/cover/$'
     | '/api/public/getpay/return'
     | '/api/public/getpay/webhook'
-    | '/api/public/safepay/return'
-    | '/api/public/safepay/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -320,8 +300,6 @@ export interface FileRouteTypes {
     | '/api/public/cover/$'
     | '/api/public/getpay/return'
     | '/api/public/getpay/webhook'
-    | '/api/public/safepay/return'
-    | '/api/public/safepay/webhook'
   id:
     | '__root__'
     | '/_authenticated'
@@ -350,8 +328,6 @@ export interface FileRouteTypes {
     | '/api/public/cover/$'
     | '/api/public/getpay/return'
     | '/api/public/getpay/webhook'
-    | '/api/public/safepay/return'
-    | '/api/public/safepay/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -366,8 +342,6 @@ export interface RootRouteChildren {
   ApiPublicCoverSplatRoute: typeof ApiPublicCoverSplatRoute
   ApiPublicGetpayReturnRoute: typeof ApiPublicGetpayReturnRoute
   ApiPublicGetpayWebhookRoute: typeof ApiPublicGetpayWebhookRoute
-  ApiPublicSafepayReturnRoute: typeof ApiPublicSafepayReturnRoute
-  ApiPublicSafepayWebhookRoute: typeof ApiPublicSafepayWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -554,20 +528,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicGetpayWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/safepay/return': {
-      id: '/api/public/safepay/return'
-      path: '/api/public/safepay/return'
-      fullPath: '/api/public/safepay/return'
-      preLoaderRoute: typeof ApiPublicSafepayReturnRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/safepay/webhook': {
-      id: '/api/public/safepay/webhook'
-      path: '/api/public/safepay/webhook'
-      fullPath: '/api/public/safepay/webhook'
-      preLoaderRoute: typeof ApiPublicSafepayWebhookRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -632,8 +592,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCoverSplatRoute: ApiPublicCoverSplatRoute,
   ApiPublicGetpayReturnRoute: ApiPublicGetpayReturnRoute,
   ApiPublicGetpayWebhookRoute: ApiPublicGetpayWebhookRoute,
-  ApiPublicSafepayReturnRoute: ApiPublicSafepayReturnRoute,
-  ApiPublicSafepayWebhookRoute: ApiPublicSafepayWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -4,6 +4,7 @@ import { ReaderOnboardingGate } from "@/components/site/ReaderOnboardingGate";
 
 const mocks = vi.hoisted(() => ({
   onboarding: null as { q1: string | null; channels_joined_at: string | null } | null,
+  roles: [] as { role: string }[],
   rpc: vi.fn(),
 }));
 
@@ -16,7 +17,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       table === "user_roles"
         ? {
             select: () => ({
-              eq: () => ({ in: async () => ({ data: [], error: null }) }),
+              eq: () => ({ in: async () => ({ data: mocks.roles, error: null }) }),
             }),
           }
         : {
@@ -33,6 +34,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.onboarding = null;
+  mocks.roles = [];
   mocks.rpc.mockResolvedValue({ error: null });
 });
 
@@ -60,5 +62,23 @@ describe("optional reader onboarding", () => {
       expect(screen.queryByRole("dialog", { name: "Account setup" })).not.toBeInTheDocument(),
     );
     expect(mocks.rpc).not.toHaveBeenCalledWith("mark_channels_joined");
+  });
+
+  it("never shows onboarding popups to owner (admin) accounts", async () => {
+    mocks.roles = [{ role: "admin" }];
+    render(<ReaderOnboardingGate />);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Account setup" })).not.toBeInTheDocument();
+    });
+  });
+
+  it("never shows onboarding popups to helper accounts", async () => {
+    mocks.roles = [{ role: "helper" }];
+    render(<ReaderOnboardingGate />);
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Account setup" })).not.toBeInTheDocument();
+    });
   });
 });
