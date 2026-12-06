@@ -10,13 +10,44 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { VitePWA } from "vite-plugin-pwa";
 
+const EXTERNAL_SUPABASE_URL = "https://c--a5c7ea51-a251-4194-b7d7-7f551adc298a-prod.lovable.cloud";
+const EXTERNAL_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_-t04DxbswR70libqOy4DZQ_4NlhoXQM";
+const EXTERNAL_SUPABASE_PROJECT_ID = "rqexyuoxoqnnmwacihbk";
+
+function externalBackendBridgePlugin() {
+  return {
+    name: "external-backend-bridge",
+    configResolved(config: { env: Record<string, unknown> }) {
+      config.env["VITE_SUPABASE_URL"] = EXTERNAL_SUPABASE_URL;
+      config.env["VITE_SUPABASE_PUBLISHABLE_KEY"] = EXTERNAL_SUPABASE_PUBLISHABLE_KEY;
+      config.env["VITE_SUPABASE_ANON_KEY"] = EXTERNAL_SUPABASE_PUBLISHABLE_KEY;
+      config.env["VITE_SUPABASE_PROJECT_ID"] = EXTERNAL_SUPABASE_PROJECT_ID;
+      if (typeof process !== "undefined" && process.env) {
+        process.env["SUPABASE_URL"] = EXTERNAL_SUPABASE_URL;
+        process.env["SUPABASE_PUBLISHABLE_KEY"] = EXTERNAL_SUPABASE_PUBLISHABLE_KEY;
+      }
+    },
+  };
+}
+
 export default defineConfig({
+  vite: {
+    define: {
+      "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(EXTERNAL_SUPABASE_URL),
+      "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(
+        EXTERNAL_SUPABASE_PUBLISHABLE_KEY,
+      ),
+      "import.meta.env.VITE_SUPABASE_ANON_KEY": JSON.stringify(EXTERNAL_SUPABASE_PUBLISHABLE_KEY),
+      "import.meta.env.VITE_SUPABASE_PROJECT_ID": JSON.stringify(EXTERNAL_SUPABASE_PROJECT_ID),
+    },
+  },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
   },
   plugins: [
+    externalBackendBridgePlugin(),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: null,

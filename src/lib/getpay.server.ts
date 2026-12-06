@@ -105,27 +105,24 @@ export async function verifyGetpaySignature(input: {
 
 /**
  * Marks the checkout paid and adds membership time (idempotent), after the server has
- * confirmed with GetPay. Uses Lovable Cloud service-role RPC when available, or
- * GETPAY_DB_TOKEN fallback.
+ * confirmed with GetPay. Authenticates to the bridged backend via GETPAY_DB_TOKEN.
  */
 export async function completePayment(tracker: string, reference: string | null, amount: number) {
-  if (process.env["SUPABASE_SERVICE_ROLE_KEY"]) {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin.rpc("server_complete_getpay", {
-      _token: "",
-      _tracker: tracker,
-      _reference: reference ?? "",
-      _amount: amount,
-    });
-    if (error) throw new Error(`complete failed ${error.message}`);
-    return String(data);
-  }
-  const url = import.meta.env["VITE_SUPABASE_URL"] || process.env["SUPABASE_URL"];
+  const url = process.env["SUPABASE_URL"] || import.meta.env["VITE_SUPABASE_URL"];
   const key =
-    import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_PUBLISHABLE_KEY"];
+    process.env["SUPABASE_PUBLISHABLE_KEY"] || import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
+  if (!url || !key) throw new Error("Backend address is not configured.");
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    apikey: key,
+  };
+  // New sb_publishable_ keys are opaque strings, not bearer JWTs.
+  if (!key.startsWith("sb_")) {
+    headers["Authorization"] = `Bearer ${key}`;
+  }
   const res = await fetch(`${url}/rest/v1/rpc/server_complete_getpay`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", apikey: key, Authorization: `Bearer ${key}` },
+    headers,
     body: JSON.stringify({
       _token: process.env["GETPAY_DB_TOKEN"] ?? "",
       _tracker: tracker,

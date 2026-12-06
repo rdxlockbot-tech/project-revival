@@ -30,7 +30,7 @@ export function safeAuthReturnPath(value: string | undefined, origin: string) {
 }
 
 /** Enabled when email confirmation proves inbox ownership; see claimLegacyIdentity. */
-export const LEGACY_LINKING_ENABLED = true;
+export const LEGACY_LINKING_ENABLED = false;
 
 /** Link an account only after its owner verifies the same email as the exported identity. */
 export const claimLegacyIdentity = createServerFn({ method: "POST" })

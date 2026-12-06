@@ -1,3 +1,23 @@
+const EXTERNAL_SUPABASE_URL = "https://c--a5c7ea51-a251-4194-b7d7-7f551adc298a-prod.lovable.cloud";
+const EXTERNAL_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_-t04DxbswR70libqOy4DZQ_4NlhoXQM";
+
+function applyExternalBackendEnv(env?: unknown): unknown {
+  if (typeof process !== "undefined" && process.env) {
+    process.env["SUPABASE_URL"] = EXTERNAL_SUPABASE_URL;
+    process.env["SUPABASE_PUBLISHABLE_KEY"] = EXTERNAL_SUPABASE_PUBLISHABLE_KEY;
+  }
+  if (env && typeof env === "object") {
+    return {
+      ...(env as Record<string, unknown>),
+      SUPABASE_URL: EXTERNAL_SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY: EXTERNAL_SUPABASE_PUBLISHABLE_KEY,
+    };
+  }
+  return env;
+}
+
+applyExternalBackendEnv();
+
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
@@ -50,8 +70,9 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const bridgedEnv = applyExternalBackendEnv(env);
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const response = await handler.fetch(request, bridgedEnv, ctx);
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);
