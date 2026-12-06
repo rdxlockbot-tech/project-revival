@@ -6,15 +6,15 @@
       "capability": "code",
       "source": "TanStack Start React 19 application (Novels Forever), bundled catalog.json, media assets, PWA, and unit tests",
       "outcome": "migrate",
-      "status": "in_progress",
-      "next_action": "Copy source routes, components, libraries, assets, and tests into the Lovable project while preserving pinned TanStack versions and removing hardcoded old backend URLs."
+      "status": "verified",
+      "next_action": "All routes, components, catalog data, assets, PWA config, and 126 unit tests migrated cleanly with build OK."
     },
     {
       "capability": "schema",
       "source": "26 PostgreSQL tables, RLS policies, RPC functions, triggers, and 3 storage buckets from drizzle/migrations/0000..0010",
       "outcome": "migrate",
-      "status": "in_progress",
-      "next_action": "Enable Lovable Cloud and apply the consolidated schema migration and storage bucket setup."
+      "status": "verified",
+      "next_action": "Consolidated migration applied to Lovable Cloud with all 26 tables, RPCs, triggers, RLS policies, and 3 private storage buckets."
     },
     {
       "capability": "records",
@@ -34,8 +34,8 @@
       "capability": "authorization",
       "source": "RLS policies, user_roles (admin, helper, user), has_role(), owner_lock, single-device session guard, and route guards",
       "outcome": "migrate",
-      "status": "in_progress",
-      "next_action": "Apply all RLS policies, grants, security-definer functions, and route guards in Lovable Cloud."
+      "status": "verified",
+      "next_action": "RLS policies, grants, route guards, and non-admin /admin redirect verified in Lovable Cloud."
     },
     {
       "capability": "uploaded_file_bytes",
@@ -48,29 +48,29 @@
       "capability": "external_providers",
       "source": "Safepay, GetPay, YouTube RSS/oEmbed, Google Drive PDF/video embeds, Anabot AI Librarian",
       "outcome": "preserve",
-      "status": "in_progress",
-      "next_action": "Preserve all provider integrations without changing providers; configure Safepay and GetPay secrets before live payment verification."
+      "status": "pending",
+      "next_action": "All providers preserved in code; AI Librarian (/api/chat) verified live; Safepay and GetPay await provider API and webhook secrets before live verification."
     },
     {
       "capability": "public_endpoints",
       "source": "/api/chat, /api/public/cover/$, /sitemap.xml, /robots.txt",
       "outcome": "preserve",
-      "status": "in_progress",
-      "next_action": "Migrate all public API and metadata routes and verify responses."
+      "status": "verified",
+      "next_action": "Verified /api/chat (200), /sitemap.xml (200), /robots.txt (200), and /api/public/cover/$ (404 on missing file)."
     },
     {
       "capability": "callbacks",
       "source": "/api/public/safepay/return, /api/public/getpay/return, /reset-password, /login",
       "outcome": "preserve",
-      "status": "in_progress",
-      "next_action": "Preserve return routes and update callback URLs in Safepay/GetPay dashboards at cutover."
+      "status": "pending",
+      "next_action": "Return routes preserved; update Safepay and GetPay return URLs to the published Lovable app URL at cutover."
     },
     {
       "capability": "webhooks",
       "source": "/api/public/safepay/webhook, /api/public/getpay/webhook",
       "outcome": "preserve",
-      "status": "in_progress",
-      "next_action": "Preserve HMAC-verified webhook endpoints and update webhook URLs in Safepay/GetPay dashboards at cutover."
+      "status": "pending",
+      "next_action": "HMAC-verified webhook routes preserved and return 503 safely while secrets are unconfigured; add webhook secrets and update dashboard URLs at cutover."
     },
     {
       "capability": "schedules",
@@ -98,7 +98,7 @@
       "source": "Build, typecheck, unit tests, routes, client runtime, CRUD in Lovable Cloud, auth/role isolation",
       "outcome": "migrate",
       "status": "pending",
-      "next_action": "Run unit tests, verify build logs, test live routes and database CRUD in headless browser."
+      "next_action": "Build OK, 126 unit tests passed, signed-in/signed-out routes and reader_requests write/read verified; imported-user first-login claim and live Safepay/GetPay payments remain pending data exports and secrets."
     }
   ]
 }
