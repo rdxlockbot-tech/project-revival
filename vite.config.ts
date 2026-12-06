@@ -71,7 +71,7 @@ export default defineConfig({
               !url.pathname.startsWith("/api/"),
             handler: "NetworkFirst",
             options: {
-              networkTimeoutSeconds: 4,
+              networkTimeoutSeconds: 10,
               cacheableResponse: { statuses: [200] },
             },
           },

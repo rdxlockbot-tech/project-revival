@@ -34,6 +34,28 @@ import { SUPPORT_WHATSAPP_DISPLAY, supportWhatsAppLink } from "@/lib/support";
 type LoginSearch = { redirect?: string; mode?: "signup" };
 const RETURN_KEY = "nf-login-return";
 
+function readReturnPath(): string | null {
+  try {
+    return sessionStorage.getItem(RETURN_KEY);
+  } catch {
+    return null;
+  }
+}
+function saveReturnPath(value: string) {
+  try {
+    sessionStorage.setItem(RETURN_KEY, value);
+  } catch {
+    /* private / restricted mobile browser storage */
+  }
+}
+function clearReturnPath() {
+  try {
+    sessionStorage.removeItem(RETURN_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): LoginSearch => {
     const out: LoginSearch = {};
@@ -80,7 +102,7 @@ function LoginPage() {
 
   // Already signed in: continue where the reader was.
   useEffect(() => {
-    if (redirect) sessionStorage.setItem(RETURN_KEY, redirect);
+    if (redirect) saveReturnPath(redirect);
     const go = async () => {
       const { data: u } = await supabase.auth.getUser();
       if (u.user) {
@@ -91,18 +113,18 @@ function LoginPage() {
           .in("role", ["admin", "helper"]);
         const roles = (role ?? []).map((r) => r.role);
         if (roles.includes("admin")) {
-          sessionStorage.removeItem(RETURN_KEY);
+          clearReturnPath();
           void navigate({ to: "/admin", replace: true });
           return;
         }
         if (roles.includes("helper")) {
-          sessionStorage.removeItem(RETURN_KEY);
+          clearReturnPath();
           void navigate({ to: "/helping-zone", replace: true });
           return;
         }
       }
-      const target = safeReaderReturn(sessionStorage.getItem(RETURN_KEY), window.location.origin);
-      sessionStorage.removeItem(RETURN_KEY);
+      const target = safeReaderReturn(readReturnPath(), window.location.origin);
+      clearReturnPath();
       void navigate({ to: target, replace: true });
     };
     void supabase.auth.getUser().then(({ data }) => {

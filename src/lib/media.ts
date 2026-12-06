@@ -6,5 +6,5 @@ export const media = {
   logo: "/media/logo.png",
   hero: "/media/hero-library.jpg",
   narrator: "/media/nadia-nawaz-round.jpg",
-  welcomeAudio: "/media/welcome-novels-forever.mp3",
+  welcomeAudio: "/media/welcome-novels-forever.mp3?v=2",
 } as const;

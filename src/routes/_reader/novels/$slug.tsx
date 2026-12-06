@@ -34,11 +34,13 @@ import { cn } from "@/lib/utils";
 import {
   getNowPlaying,
   playEpisode,
+  setPlaybackMode,
   stopPlayer,
   setPlayerSlot,
   useNowPlaying,
+  usePlaybackMode,
 } from "@/lib/now-playing";
-import { Heart, Lock, Play } from "lucide-react";
+import { Headphones, Heart, Lock, Play, Video } from "lucide-react";
 import { useMemberAccess } from "@/lib/membership";
 
 export const Route = createFileRoute("/_reader/novels/$slug")({
@@ -94,6 +96,7 @@ function NovelPage() {
   const novel = getNovel(slug);
   if (!novel) throw notFound();
   const np = useNowPlaying();
+  const mode = usePlaybackMode();
   const mine = np?.slug === slug;
   const [current, setLocal] = useState(0);
   const shown = mine ? np.index : current;
@@ -108,7 +111,14 @@ function NovelPage() {
       return;
     }
     if (e && isPlayableId(e.id))
-      playEpisode({ slug, index: i, epId: e.id, title: e.t, novelName: novel.name });
+      playEpisode({
+        slug,
+        index: i,
+        epId: e.id,
+        title: e.t,
+        novelName: novel.name,
+        cover: coverOf(novel),
+      });
   };
   const qc = useQueryClient();
   const { data: stats } = useQuery(statsQuery(slug));
@@ -121,7 +131,14 @@ function NovelPage() {
     const e = novel.eps[0];
     const cur = getNowPlaying();
     if (!cur && e && isPlayableId(e.id) && !locked(slug, e.id))
-      playEpisode({ slug, index: 0, epId: e.id, title: e.t, novelName: novel.name });
+      playEpisode({
+        slug,
+        index: 0,
+        epId: e.id,
+        title: e.t,
+        novelName: novel.name,
+        cover: coverOf(novel),
+      });
   }, [slug, qc]);
 
   const openPdf = async (download: boolean) => {
@@ -141,6 +158,45 @@ function NovelPage() {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
       <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
         <div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div
+              role="group"
+              aria-label="Playback mode"
+              className="inline-flex rounded-full border border-border bg-card p-1 text-xs"
+            >
+              <button
+                type="button"
+                aria-pressed={mode === "video"}
+                onClick={() => setPlaybackMode("video")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition",
+                  mode === "video"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Video className="h-3.5 w-3.5" /> Video
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "audio"}
+                onClick={() => setPlaybackMode("audio")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition",
+                  mode === "audio"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Headphones className="h-3.5 w-3.5" /> Audio
+              </button>
+            </div>
+            {mode === "audio" && (
+              <p className="text-xs text-muted-foreground">
+                Audio mode on — tap Screen off for dark listening.
+              </p>
+            )}
+          </div>
           <div className="gold-frame relative aspect-video overflow-hidden rounded-xl bg-ink">
             {/* The site-wide player docks over this box, so leaving the page never stops the episode. */}
             {ep && epLocked && (

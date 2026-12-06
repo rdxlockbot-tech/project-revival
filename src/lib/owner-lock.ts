@@ -28,6 +28,17 @@ export async function setLock(kind: LockKind | null, code = "") {
   if (error) throw new Error(error.message);
 }
 
-export const isUnlocked = () =>
-  typeof window !== "undefined" && sessionStorage.getItem(UNLOCK_KEY) === "1";
-export const markUnlocked = () => sessionStorage.setItem(UNLOCK_KEY, "1");
+export const isUnlocked = () => {
+  try {
+    return typeof window !== "undefined" && sessionStorage.getItem(UNLOCK_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+export const markUnlocked = () => {
+  try {
+    sessionStorage.setItem(UNLOCK_KEY, "1");
+  } catch {
+    /* ignore restricted storage */
+  }
+};

@@ -59,6 +59,24 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    // Stale JS chunk after an update: reload once automatically so mobile visitors don't get stuck.
+    const msg = error instanceof Error ? error.message : String(error ?? "");
+    const isChunkError =
+      /dynamically imported module|importing a module script|chunkloaderror|loading chunk/i.test(
+        msg,
+      );
+    if (isChunkError && typeof window !== "undefined") {
+      try {
+        const key = "nf-chunk-reload-at";
+        const last = Number(sessionStorage.getItem(key) ?? 0);
+        if (!Number.isFinite(last) || Date.now() - last > 30_000) {
+          sessionStorage.setItem(key, String(Date.now()));
+          window.location.reload();
+        }
+      } catch {
+        /* ignore restricted storage */
+      }
+    }
   }, [error]);
 
   return (

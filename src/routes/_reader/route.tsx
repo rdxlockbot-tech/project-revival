@@ -7,8 +7,14 @@ import { ReaderOnboardingGate } from "@/components/site/ReaderOnboardingGate";
 export const Route = createFileRoute("/_reader")({
   ssr: false,
   beforeLoad: async ({ location }) => {
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
+    let hasSession = false;
+    try {
+      const { data } = await supabase.auth.getSession();
+      hasSession = Boolean(data.session);
+    } catch {
+      hasSession = false;
+    }
+    if (!hasSession) {
       throw redirect({ to: "/login", search: { redirect: location.href } });
     }
   },

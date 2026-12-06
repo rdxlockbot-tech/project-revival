@@ -59,7 +59,12 @@ export default function BookReader({
         loadingTask = task;
         const loaded = await task.promise;
         if (cancelled) return;
-        const last = Number(window.localStorage.getItem(pageKey(slug)) ?? 1);
+        let last = 1;
+        try {
+          last = Number(window.localStorage.getItem(pageKey(slug)) ?? 1);
+        } catch {
+          /* restricted storage */
+        }
         setPage(Math.min(Math.max(1, last || 1), loaded.numPages));
         setDoc(loaded);
         setStatus({ kind: "ready" });
@@ -76,11 +81,16 @@ export default function BookReader({
 
   // Two-page spread on large screens, one page on phones.
   useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
     const mq = window.matchMedia("(min-width: 1024px)");
     const on = () => setWide(mq.matches);
     on();
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
+    if (typeof mq.addEventListener === "function") {
+      mq.addEventListener("change", on);
+      return () => mq.removeEventListener("change", on);
+    }
+    mq.addListener(on);
+    return () => mq.removeListener(on);
   }, []);
 
   useEffect(() => {
@@ -115,7 +125,11 @@ export default function BookReader({
           n = dir === "next" ? (s === 1 ? 2 : s + step) : s === 2 ? 1 : s - step;
         } else n = dir === "next" ? p + 1 : p - 1;
         n = Math.min(Math.max(1, n), total);
-        window.localStorage.setItem(pageKey(slug), String(n));
+        try {
+          window.localStorage.setItem(pageKey(slug), String(n));
+        } catch {
+          /* ignore */
+        }
         return n;
       });
     },
@@ -126,7 +140,11 @@ export default function BookReader({
     const v = Math.min(Math.max(1, n), total);
     setTurn(null);
     setPage(v);
-    window.localStorage.setItem(pageKey(slug), String(v));
+    try {
+      window.localStorage.setItem(pageKey(slug), String(v));
+    } catch {
+      /* ignore */
+    }
   };
 
   useEffect(() => {

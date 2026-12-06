@@ -10,7 +10,7 @@ import {
  * The only place that registers the offline service worker.
  * It never registers in development, inside the editor preview, or with ?sw=off.
  */
-const PROJECT_ID = "e1b32efc-b513-40d1-9c12-30b0fb0951fc";
+const PROJECT_ID = "93a9f63f-cd72-4246-95ec-20c2c607e453";
 const PREVIEW_LABEL = /^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/;
 const LOVABLE_HOSTS = [".lovable.app", ".gpt-eng.com", ".gptengineer.run"];
 
@@ -106,12 +106,18 @@ export function useInstallApp() {
       const platform = installPlatform(navigator.userAgent, navigator.maxTouchPoints);
       const installed =
         appInstalled ||
-        window.matchMedia("(display-mode: standalone)").matches ||
+        (typeof window.matchMedia === "function" &&
+          window.matchMedia("(display-mode: standalone)").matches) ||
         (navigator as Navigator & { standalone?: boolean }).standalone === true;
       setState({ canPrompt: deferred !== null, isIos: platform === "ios", installed, platform });
     };
     update();
     listeners.add(update);
+    if (typeof window.matchMedia !== "function") {
+      return () => {
+        listeners.delete(update);
+      };
+    }
     const displayMode = window.matchMedia("(display-mode: standalone)");
     if (typeof displayMode.addEventListener === "function") {
       displayMode.addEventListener("change", update);

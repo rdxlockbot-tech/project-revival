@@ -2,19 +2,29 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { SitePlayer } from "@/components/player/SitePlayer";
-import { getNovel } from "@/lib/catalog";
-import { X } from "lucide-react";
+import { AudioPocketOverlay } from "@/components/player/AudioPocketOverlay";
+import { coverOf, getNovel } from "@/lib/catalog";
+import { Moon, X } from "lucide-react";
 import { embedUrlFor, isDriveId, isPlayableId } from "@/lib/video";
 import { countListen } from "@/lib/listens";
 import { useMemberAccess } from "@/lib/membership";
-import { playEpisode, stopPlayer, useNowPlaying, usePlayerSlot } from "@/lib/now-playing";
+import {
+  playEpisode,
+  setPlaybackMode,
+  stopPlayer,
+  useNowPlaying,
+  usePlaybackMode,
+  usePlayerSlot,
+} from "@/lib/now-playing";
 
 type Box = { top: number; left: number; width: number; height: number };
 
 export function PersistentPlayer() {
   const np = useNowPlaying();
   const slot = usePlayerSlot();
+  const mode = usePlaybackMode();
   const [box, setBox] = useState<Box | null>(null);
+  const [drivePocket, setDrivePocket] = useState(false);
   const { locked } = useMemberAccess();
 
   useLayoutEffect(() => {
@@ -62,6 +72,7 @@ export function PersistentPlayer() {
   if (!np || locked(np.slug, np.epId)) return null;
   const docked = !!(slot && box);
   const novel = getNovel(np.slug);
+  const cover = np.cover ?? (novel ? coverOf(novel) : null);
   const nextIndex = novel
     ? novel.eps.findIndex((e, i) => i > np.index && isPlayableId(e.id) && !locked(np.slug, e.id))
     : -1;
@@ -75,6 +86,7 @@ export function PersistentPlayer() {
             epId: next.id,
             title: next.t,
             novelName: novel.name,
+            cover: coverOf(novel),
           })
       : undefined;
 
@@ -112,21 +124,44 @@ export function PersistentPlayer() {
       )}
       <div className={docked ? "relative h-full w-full" : "relative aspect-video w-full"}>
         {isDriveId(np.epId) ? (
-          <iframe
-            key={np.epId}
-            src={embedUrlFor(np.epId)}
-            title={np.title}
-            allow="autoplay; encrypted-media; fullscreen"
-            referrerPolicy="strict-origin-when-cross-origin"
-            allowFullScreen
-            className="h-full w-full"
-          />
+          <>
+            <iframe
+              key={np.epId}
+              src={embedUrlFor(np.epId)}
+              title={np.title}
+              allow="autoplay; encrypted-media; fullscreen"
+              referrerPolicy="strict-origin-when-cross-origin"
+              allowFullScreen
+              className="h-full w-full"
+            />
+            {mode === "audio" && docked && (
+              <button
+                type="button"
+                onClick={() => setDrivePocket(true)}
+                className="absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-border bg-background/85 px-3 py-1.5 text-xs font-medium text-foreground backdrop-blur transition hover:border-primary hover:text-primary"
+              >
+                <Moon className="h-3.5 w-3.5" /> Screen off
+              </button>
+            )}
+            {drivePocket && (
+              <AudioPocketOverlay
+                title={np.title}
+                novelName={np.novelName}
+                playing={true}
+                onClose={() => setDrivePocket(false)}
+              />
+            )}
+          </>
         ) : (
           <SitePlayer
             key={np.epId}
             videoId={np.epId}
             title={np.title}
+            novelName={np.novelName}
+            cover={cover}
             compact={!docked}
+            mode={mode}
+            onModeChange={setPlaybackMode}
             hasNext={!!playNext}
             onStarted={listened}
             {...(playNext ? { onEnded: playNext } : {})}

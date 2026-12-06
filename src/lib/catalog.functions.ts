@@ -29,7 +29,12 @@ export const getCatalogOverrides = createServerFn({ method: "GET" })
           if (key.startsWith("sb_") && headers.get("Authorization") === `Bearer ${key}`)
             headers.delete("Authorization");
           headers.set("apikey", key);
-          return fetch(input, { ...init, headers, cache: "no-store" });
+          const signal =
+            init?.signal ??
+            (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+              ? AbortSignal.timeout(8000)
+              : undefined);
+          return fetch(input, { ...init, headers, cache: "no-store", ...(signal ? { signal } : {}) });
         },
       },
     });

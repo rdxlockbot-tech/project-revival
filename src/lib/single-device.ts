@@ -7,16 +7,33 @@ let fallbackDeviceId: string | null = null;
 const DEVICE_KEY = "nf-device-id";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** Safe UUID v4 generator that also works on older Android/iOS WebViews without crypto.randomUUID. */
+export function generateUuid(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
+  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 /** Stable per browser storage; a different phone or browser gets a different identifier. */
 function currentDeviceId(): string {
   try {
     const saved = window.localStorage.getItem(DEVICE_KEY);
     if (saved && UUID.test(saved)) return saved;
-    const created = crypto.randomUUID();
+    const created = generateUuid();
     window.localStorage.setItem(DEVICE_KEY, created);
     return created;
   } catch {
-    fallbackDeviceId ??= crypto.randomUUID();
+    fallbackDeviceId ??= generateUuid();
     return fallbackDeviceId;
   }
 }

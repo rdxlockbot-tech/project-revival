@@ -47,6 +47,7 @@
   --color-parchment-foreground: var(--parchment-foreground);
   --color-leather: var(--leather);
   --color-ink: var(--ink);
+  --color-screen-off: var(--screen-off);
   --color-youtube: var(--youtube);
   --color-youtube-foreground: var(--youtube-foreground);
   --color-whatsapp: var(--whatsapp);
@@ -124,6 +125,7 @@
   --microsoft-border: oklch(0.64 0 0);
   /* Reels player stage: near-black so videos read like a phone screen. */
   --reel: oklch(0.08 0.01 222);
+  --screen-off: oklch(0 0 0);
   --like: oklch(0.63 0.24 22);
   --reel-foreground: oklch(0.98 0.005 85);
   --instagram: oklch(0.65 0.23 5);

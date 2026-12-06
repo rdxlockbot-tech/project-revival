@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { needsClaim, sessionIdOf, shouldSignOutOtherSessions } from "@/lib/single-device";
+import { describe, expect, it, vi } from "vitest";
+import {
+  generateUuid,
+  needsClaim,
+  sessionIdOf,
+  shouldSignOutOtherSessions,
+} from "@/lib/single-device";
 
 describe("one active reader device", () => {
   it("revokes other sessions after a reader claims a new login", () => {
@@ -21,5 +26,19 @@ describe("one active reader device", () => {
   it("still claims when the sign-in cannot be identified", () => {
     expect(sessionIdOf("not-a-token")).toBeNull();
     expect(needsClaim(null, "login-1")).toBe(true);
+  });
+
+  it("generates a valid v4 UUID even on older mobile browsers without crypto.randomUUID", () => {
+    const orig = crypto.randomUUID;
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    try {
+      const id = generateUuid();
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    } finally {
+      vi.stubGlobal("crypto", {
+        getRandomValues: crypto.getRandomValues.bind(crypto),
+        randomUUID: orig.bind(crypto),
+      });
+    }
   });
 });

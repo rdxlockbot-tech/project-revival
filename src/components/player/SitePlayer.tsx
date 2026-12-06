@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Headphones,
   Loader2,
   Maximize,
   Minimize,
+  Moon,
   Pause,
   Play,
   RotateCcw,
   RotateCw,
   SkipForward,
+  Video,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { thumb } from "@/lib/catalog";
+import type { PlaybackMode } from "@/lib/now-playing";
 import { cn } from "@/lib/utils";
+import { AudioPocketOverlay } from "./AudioPocketOverlay";
 import { createEmbedPlayer, YT_STATE, type YTPlayer } from "./youtube-api";
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
@@ -28,7 +33,11 @@ export function clock(sec: number): string {
 type Props = {
   videoId: string;
   title: string;
+  novelName?: string;
+  cover?: string | null;
   compact?: boolean;
+  mode?: PlaybackMode;
+  onModeChange?: (next: PlaybackMode) => void;
   /** Called when the part finishes; the site moves on to the next part. */
   onEnded?: () => void;
   hasNext?: boolean;
@@ -43,7 +52,11 @@ type Props = {
 export function SitePlayer({
   videoId,
   title,
+  novelName,
+  cover,
   compact = false,
+  mode = "video",
+  onModeChange,
   onEnded,
   hasNext = false,
   onStarted,
@@ -65,6 +78,7 @@ export function SitePlayer({
   const [speed, setSpeed] = useState<number>(1);
   const [full, setFull] = useState(false);
   const [idle, setIdle] = useState(false);
+  const [pocket, setPocket] = useState(false);
   const started = useRef(false);
   // 0 = privacy host, 1 = main YouTube host; YouTube's own controls are never shown.
   const [attempt, setAttempt] = useState(0);
@@ -152,6 +166,103 @@ export function SitePlayer({
   useEffect(() => () => window.clearTimeout(idleTimer.current), []);
 
   const playing = state === YT_STATE.PLAYING || state === YT_STATE.BUFFERING;
+  const audioMode = mode === "audio";
+  const artwork = cover || thumb(videoId, "hq");
+
+  // Wire lock-screen / notification media controls (Media Session API) for audio & background listening.
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    const ms = navigator.mediaSession;
+    try {
+      if (typeof MediaMetadata !== "undefined") {
+        ms.metadata = new MediaMetadata({
+          title,
+          artist: novelName || "Novels Forever",
+          album: "Novels Forever",
+          artwork: [{ src: artwork, sizes: "480x360", type: "image/jpeg" }],
+        });
+      }
+      const setHandler = (
+        action: MediaSessionAction,
+        handler: MediaSessionActionHandler | null,
+      ) => {
+        try {
+          ms.setActionHandler(action, handler);
+        } catch {
+          /* unsupported action in this browser */
+        }
+      };
+      setHandler("play", () => player.current?.playVideo());
+      setHandler("pause", () => player.current?.pauseVideo());
+      setHandler("seekbackward", (d) => {
+        const p = player.current;
+        if (!p) return;
+        p.seekTo(Math.max(0, p.getCurrentTime() - (d.seekOffset ?? 10)), true);
+      });
+      setHandler("seekforward", (d) => {
+        const p = player.current;
+        if (!p) return;
+        p.seekTo(p.getCurrentTime() + (d.seekOffset ?? 10), true);
+      });
+      setHandler("seekto", (d) => {
+        if (typeof d.seekTime === "number") player.current?.seekTo(d.seekTime, true);
+      });
+      setHandler("nexttrack", hasNext && endedRef.current ? () => endedRef.current?.() : null);
+      return () => {
+        setHandler("play", null);
+        setHandler("pause", null);
+        setHandler("seekbackward", null);
+        setHandler("seekforward", null);
+        setHandler("seekto", null);
+        setHandler("nexttrack", null);
+      };
+    } catch {
+      return undefined;
+    }
+  }, [title, novelName, artwork, hasNext]);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.playbackState = playing ? "playing" : "paused";
+      if (dur > 0 && typeof navigator.mediaSession.setPositionState === "function") {
+        navigator.mediaSession.setPositionState({
+          duration: dur,
+          playbackRate: speed,
+          position: Math.min(Math.max(0, time), dur),
+        });
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [playing, dur, time, speed]);
+
+  // When listening in audio mode and the screen locks or tab backgrounds, nudge resume once on browsers that allow it.
+  useEffect(() => {
+    if (!audioMode || !playing) return;
+    let timer: number | undefined;
+    const onHide = () => {
+      if (document.visibilityState === "hidden") {
+        timer = window.setTimeout(() => {
+          try {
+            player.current?.playVideo();
+          } catch {
+            /* ignore */
+          }
+        }, 350);
+      }
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [audioMode, playing]);
+
+  useEffect(() => {
+    if (!audioMode && pocket) setPocket(false);
+  }, [audioMode, pocket]);
+
   const toggle = () => {
     const p = player.current;
     if (!p) return;
@@ -232,21 +343,65 @@ export function SitePlayer({
       onPointerDown={wake}
       className="group/player relative h-full w-full select-none overflow-hidden bg-background outline-none"
     >
-      {/* Taller than the box and shifted up, so YouTube's top title bar and bottom logo fall outside. */}
+      {/* Taller than the box and shifted up, so YouTube's top title bar and bottom logo fall outside.
+          Kept mounted (never display:none) in audio mode so switching modes never interrupts playback. */}
       <div
         ref={mount}
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 -top-[60px] h-[calc(100%+120px)] [&_iframe]:h-full [&_iframe]:w-full [&>div]:h-full"
+        className={cn(
+          "pointer-events-none absolute inset-x-0 -top-[60px] h-[calc(100%+120px)] [&_iframe]:h-full [&_iframe]:w-full [&>div]:h-full",
+          audioMode && "opacity-0",
+        )}
       />
 
-      {showCover && (
+      {audioMode && (
+        <div
+          aria-label="Audio listening mode"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden bg-ink"
+        >
+          <img
+            src={artwork}
+            alt=""
+            className="absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-2xl"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-background/50 via-background/70 to-background/95" />
+          <div className="relative flex max-w-[85%] items-center gap-4 px-4 pb-10">
+            <div
+              className={cn(
+                "relative shrink-0 overflow-hidden rounded-xl border border-primary/40 shadow-2xl",
+                compact ? "h-14 w-14" : "h-24 w-24 sm:h-28 sm:w-28",
+              )}
+            >
+              <img src={artwork} alt="" className="h-full w-full object-cover" />
+            </div>
+            <div className="min-w-0 text-left">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.18em] text-primary">
+                <Headphones className="h-3.5 w-3.5" />
+                {playing ? "Audio playing" : "Audio mode"}
+              </p>
+              {novelName && !compact ? (
+                <p className="mt-1 truncate font-display text-xl text-foreground sm:text-2xl">
+                  {novelName}
+                </p>
+              ) : null}
+              <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground sm:text-sm">
+                {title}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {!audioMode && showCover && (
         <img
           src={thumb(videoId, "hq")}
           alt=""
           className="pointer-events-none absolute inset-0 h-full w-full object-cover"
         />
       )}
-      {showCover && <div className="pointer-events-none absolute inset-0 bg-background/40" />}
+      {!audioMode && showCover && (
+        <div className="pointer-events-none absolute inset-0 bg-background/40" />
+      )}
 
       {/* Catches every tap so nothing ever opens YouTube. */}
       <button
@@ -257,7 +412,19 @@ export function SitePlayer({
         className="absolute inset-0 cursor-pointer"
       />
 
-      {(showCover || !playing) && !loading && !failed && (
+      {audioMode && !compact && !failed && (
+        <div className="absolute right-3 top-3 z-10 flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setPocket(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/80 px-3 py-1.5 text-xs font-medium text-foreground backdrop-blur transition hover:border-primary hover:text-primary"
+          >
+            <Moon className="h-3.5 w-3.5" /> Screen off
+          </button>
+        </div>
+      )}
+
+      {(!audioMode && (showCover || !playing) && !loading && !failed) && (
         <button
           type="button"
           aria-label="Play"
@@ -303,7 +470,7 @@ export function SitePlayer({
       <div
         className={cn(
           "absolute inset-x-0 bottom-0 bg-gradient-to-t from-background/95 via-background/70 to-transparent px-3 pb-2 pt-8 transition-opacity duration-300",
-          playing && idle ? "opacity-0" : "opacity-100",
+          !audioMode && playing && idle ? "opacity-0" : "opacity-100",
         )}
       >
         <input
@@ -364,6 +531,17 @@ export function SitePlayer({
             {clock(time)} / {clock(dur)}
           </span>
           <span className="flex-1" />
+          {onModeChange && (
+            <button
+              type="button"
+              onClick={() => onModeChange(audioMode ? "video" : "audio")}
+              aria-label={audioMode ? "Switch to video mode" : "Switch to audio mode"}
+              className={cn(btn, "h-9 gap-1 px-2.5 text-xs font-medium")}
+            >
+              {audioMode ? <Video className="h-4 w-4" /> : <Headphones className="h-4 w-4" />}
+              {!compact && <span>{audioMode ? "Video" : "Audio"}</span>}
+            </button>
+          )}
           {hasNext && !compact && onEnded && (
             <button
               type="button"
@@ -392,6 +570,15 @@ export function SitePlayer({
           </button>
         </div>
       </div>
+      {pocket && (
+        <AudioPocketOverlay
+          title={title}
+          {...(novelName ? { novelName } : {})}
+          playing={playing}
+          onTogglePlay={toggle}
+          onClose={() => setPocket(false)}
+        />
+      )}
     </div>
   );
 }

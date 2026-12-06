@@ -60,4 +60,40 @@ describe("video player recovery", () => {
     expect(mocks.create.mock.calls[2]?.[2]).toBe("https://www.youtube-nocookie.com");
     expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
+
+  it("switches between video and audio mode and opens the screen-off dark overlay", () => {
+    const onModeChange = vi.fn();
+    const { rerender } = render(
+      <SitePlayer
+        videoId="hKBrXDgq6HM"
+        title="Episode 1"
+        novelName="Man Yaram"
+        mode="video"
+        onModeChange={onModeChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch to audio mode" }));
+    expect(onModeChange).toHaveBeenCalledWith("audio");
+
+    rerender(
+      <SitePlayer
+        videoId="hKBrXDgq6HM"
+        title="Episode 1"
+        novelName="Man Yaram"
+        mode="audio"
+        onModeChange={onModeChange}
+      />,
+    );
+
+    expect(screen.getByLabelText("Audio listening mode")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /screen off/i }));
+    const overlay = screen.getByRole("dialog", { name: "Screen off audio mode" });
+    expect(overlay).toBeInTheDocument();
+
+    // Double-tap exits the screen-off overlay cleanly.
+    fireEvent.click(overlay);
+    fireEvent.click(overlay);
+    expect(screen.queryByRole("dialog", { name: "Screen off audio mode" })).not.toBeInTheDocument();
+  });
 });
