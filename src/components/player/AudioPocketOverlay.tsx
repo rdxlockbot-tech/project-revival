@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Moon, Pause, Play } from "lucide-react";
 import { startAudioKeepAlive } from "@/lib/audio-keepalive";
-
-type WakeLockSentinelLike = { release: () => Promise<void> };
+import { keepScreenAwake, releaseScreenAwake } from "@/lib/screen-awake";
 
 type Props = {
   title: string;
@@ -21,33 +20,11 @@ type Props = {
 export function AudioPocketOverlay({ title, novelName, playing, onTogglePlay, onClose }: Props) {
   const [hint, setHint] = useState(false);
   const lastTap = useRef(0);
-  const lockRef = useRef<WakeLockSentinelLike | null>(null);
 
   useEffect(() => {
-    let active = true;
     if (playing) startAudioKeepAlive();
-    const requestLock = async () => {
-      const nav = navigator as Navigator & {
-        wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinelLike> };
-      };
-      if (!nav.wakeLock?.request || !active) return;
-      try {
-        lockRef.current = await nav.wakeLock.request("screen");
-      } catch {
-        /* unsupported or battery-saver mode */
-      }
-    };
-    void requestLock();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void requestLock();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      active = false;
-      document.removeEventListener("visibilitychange", onVisible);
-      void lockRef.current?.release().catch(() => undefined);
-      lockRef.current = null;
-    };
+    keepScreenAwake();
+    return () => releaseScreenAwake();
   }, []);
 
   useEffect(() => {

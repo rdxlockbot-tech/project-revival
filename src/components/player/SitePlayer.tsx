@@ -19,6 +19,7 @@ import { startAudioKeepAlive, stopAudioKeepAlive } from "@/lib/audio-keepalive";
 import type { PlaybackMode } from "@/lib/now-playing";
 import { cn } from "@/lib/utils";
 import { AudioPocketOverlay } from "./AudioPocketOverlay";
+import { keepScreenAwake } from "@/lib/screen-awake";
 import { createEmbedPlayer, YT_STATE, type YTPlayer } from "./youtube-api";
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2] as const;
@@ -87,7 +88,10 @@ export function SitePlayer({
   const pocket = pocketOpen ?? localPocket;
   const setPocket = useCallback(
     (next: boolean) => {
-      if (next) startAudioKeepAlive();
+      if (next) {
+        startAudioKeepAlive();
+        keepScreenAwake();
+      }
       if (onPocketChange) onPocketChange(next);
       else setLocalPocket(next);
     },
@@ -97,6 +101,8 @@ export function SitePlayer({
   const wantPlayingRef = useRef(false);
   const audioModeRef = useRef(mode === "audio");
   audioModeRef.current = mode === "audio";
+  const pocketRef = useRef(pocket);
+  pocketRef.current = pocket;
   const hasNextRef = useRef(hasNext);
   hasNextRef.current = hasNext;
   const resumeTimers = useRef<number[]>([]);
@@ -171,7 +177,7 @@ export function SitePlayer({
           e.data === YT_STATE.PAUSED &&
           audioModeRef.current &&
           wantPlayingRef.current &&
-          document.visibilityState === "hidden"
+          (document.visibilityState === "hidden" || pocketRef.current)
         ) {
           scheduleBackgroundResume();
         }

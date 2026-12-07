@@ -52,7 +52,19 @@ function ensureAudio(): HTMLAudioElement | null {
   return audioEl;
 }
 
+/**
+ * iPhone/iPad Safari lets only one page media session own the speaker: starting this
+ * silent <audio> there can pause the YouTube novel itself, so it is skipped on iOS.
+ */
+export function isAppleMobile(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/iPad|iPhone|iPod/i.test(ua)) return true;
+  return /Macintosh/i.test(ua) && (navigator.maxTouchPoints ?? 0) > 1;
+}
+
 export function startAudioKeepAlive(): void {
+  if (isAppleMobile()) return;
   const el = ensureAudio();
   if (!el) return;
   try {
