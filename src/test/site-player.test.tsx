@@ -5,6 +5,11 @@ import { SitePlayer } from "@/components/player/SitePlayer";
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   error: undefined as undefined | (() => void),
+  ready: undefined as undefined | (() => void),
+  stateChange: undefined as undefined | ((e: { data: number }) => void),
+  playVideo: vi.fn(),
+  pauseVideo: vi.fn(),
+  playerState: -1,
 }));
 
 vi.mock("@/components/player/youtube-api", async (importOriginal) => ({
@@ -20,17 +25,24 @@ type EmbedEvents = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
   mocks.error = undefined;
+  mocks.ready = undefined;
+  mocks.stateChange = undefined;
+  mocks.playerState = -1;
   mocks.create.mockImplementation(
     (_host: HTMLElement, _videoId: string, _domain: string, events: EmbedEvents) => {
       mocks.error = events.onError;
+      mocks.ready = events.onReady;
+      mocks.stateChange = events.onStateChange;
       return {
-        playVideo: vi.fn(),
-        pauseVideo: vi.fn(),
+        playVideo: mocks.playVideo,
+        pauseVideo: mocks.pauseVideo,
         seekTo: vi.fn(),
         getCurrentTime: () => 0,
         getDuration: () => 0,
-        getPlayerState: () => -1,
+        getPlayerState: () => mocks.playerState,
         mute: vi.fn(),
         unMute: vi.fn(),
         isMuted: () => false,
@@ -44,6 +56,7 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+afterEach(() => vi.restoreAllMocks());
 
 describe("video player recovery", () => {
   it("creates a fresh player when the reader retries after a connection failure", async () => {
@@ -95,5 +108,63 @@ describe("video player recovery", () => {
     fireEvent.click(overlay);
     fireEvent.click(overlay);
     expect(screen.queryByRole("dialog", { name: "Screen off audio mode" })).not.toBeInTheDocument();
+  });
+
+  it("keeps resuming audio when backgrounded even after YouTube fires PAUSED, unless user paused", () => {
+    vi.useFakeTimers();
+    try {
+      render(
+        <SitePlayer
+          videoId="hKBrXDgq6HM"
+          title="Episode 1"
+          novelName="Man Yaram"
+          mode="audio"
+        />,
+      );
+      act(() => {
+        mocks.ready?.();
+        mocks.playerState = 1;
+        mocks.stateChange?.({ data: 1 });
+      });
+      mocks.playVideo.mockClear();
+
+      // Simulate switching apps / screen lock: document becomes hidden and YouTube emits PAUSED (2).
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+        mocks.playerState = 2;
+        mocks.stateChange?.({ data: 2 });
+      });
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      expect(mocks.playVideo).toHaveBeenCalled();
+
+      // Returning to visible resumes immediately if still paused.
+      mocks.playVideo.mockClear();
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(mocks.playVideo).toHaveBeenCalledTimes(1);
+
+      // If the reader explicitly pauses, hiding the tab must NOT auto-resume.
+      act(() => {
+        mocks.playerState = 1;
+        mocks.stateChange?.({ data: 1 });
+      });
+      fireEvent.click(screen.getAllByRole("button", { name: "Pause" })[0]!);
+      mocks.playVideo.mockClear();
+      mocks.playerState = 2;
+      Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+        vi.advanceTimersByTime(1500);
+      });
+      expect(mocks.playVideo).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+      vi.useRealTimers();
+    }
   });
 });

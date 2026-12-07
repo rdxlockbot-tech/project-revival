@@ -15,6 +15,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { thumb } from "@/lib/catalog";
+import { startAudioKeepAlive, stopAudioKeepAlive } from "@/lib/audio-keepalive";
 import type { PlaybackMode } from "@/lib/now-playing";
 import { cn } from "@/lib/utils";
 import { AudioPocketOverlay } from "./AudioPocketOverlay";
@@ -38,6 +39,8 @@ type Props = {
   compact?: boolean;
   mode?: PlaybackMode;
   onModeChange?: (next: PlaybackMode) => void;
+  pocketOpen?: boolean;
+  onPocketChange?: (open: boolean) => void;
   /** Called when the part finishes; the site moves on to the next part. */
   onEnded?: () => void;
   hasNext?: boolean;
@@ -57,6 +60,8 @@ export function SitePlayer({
   compact = false,
   mode = "video",
   onModeChange,
+  pocketOpen,
+  onPocketChange,
   onEnded,
   hasNext = false,
   onStarted,
@@ -78,8 +83,50 @@ export function SitePlayer({
   const [speed, setSpeed] = useState<number>(1);
   const [full, setFull] = useState(false);
   const [idle, setIdle] = useState(false);
-  const [pocket, setPocket] = useState(false);
+  const [localPocket, setLocalPocket] = useState(false);
+  const pocket = pocketOpen ?? localPocket;
+  const setPocket = useCallback(
+    (next: boolean) => {
+      if (next) startAudioKeepAlive();
+      if (onPocketChange) onPocketChange(next);
+      else setLocalPocket(next);
+    },
+    [onPocketChange],
+  );
   const started = useRef(false);
+  const wantPlayingRef = useRef(false);
+  const audioModeRef = useRef(mode === "audio");
+  audioModeRef.current = mode === "audio";
+  const hasNextRef = useRef(hasNext);
+  hasNextRef.current = hasNext;
+  const resumeTimers = useRef<number[]>([]);
+
+  const clearResumeTimers = useCallback(() => {
+    resumeTimers.current.forEach((id) => window.clearTimeout(id));
+    resumeTimers.current = [];
+  }, []);
+
+  const scheduleBackgroundResume = useCallback(() => {
+    if (!audioModeRef.current || !wantPlayingRef.current) return;
+    clearResumeTimers();
+    for (const delay of [150, 550, 1200]) {
+      const id = window.setTimeout(() => {
+        if (!audioModeRef.current || !wantPlayingRef.current) return;
+        try {
+          const p = player.current;
+          if (!p) return;
+          const st = p.getPlayerState();
+          if (st !== YT_STATE.PLAYING && st !== YT_STATE.BUFFERING) {
+            startAudioKeepAlive();
+            p.playVideo();
+          }
+        } catch {
+          /* ignore */
+        }
+      }, delay);
+      resumeTimers.current.push(id);
+    }
+  }, [clearResumeTimers]);
   // 0 = privacy host, 1 = main YouTube host; YouTube's own controls are never shown.
   const [attempt, setAttempt] = useState(0);
   const [retryKey, setRetryKey] = useState(0);
@@ -104,16 +151,35 @@ export function SitePlayer({
       onReady: () => {
         if (cancelled) return;
         setReady(true);
+        wantPlayingRef.current = true;
+        if (audioModeRef.current) startAudioKeepAlive();
         player.current?.playVideo();
       },
       onStateChange: (e) => {
         if (cancelled) return;
         setState(e.data);
-        if (e.data === YT_STATE.PLAYING && !started.current) {
-          started.current = true;
-          startedRef.current?.();
+        if (e.data === YT_STATE.PLAYING) {
+          wantPlayingRef.current = true;
+          clearResumeTimers();
+          if (audioModeRef.current) startAudioKeepAlive();
+          if (!started.current) {
+            started.current = true;
+            startedRef.current?.();
+          }
         }
-        if (e.data === YT_STATE.ENDED) endedRef.current?.();
+        if (
+          e.data === YT_STATE.PAUSED &&
+          audioModeRef.current &&
+          wantPlayingRef.current &&
+          document.visibilityState === "hidden"
+        ) {
+          scheduleBackgroundResume();
+        }
+        if (e.data === YT_STATE.ENDED) {
+          wantPlayingRef.current = false;
+          if (!hasNextRef.current) stopAudioKeepAlive();
+          endedRef.current?.();
+        }
       },
       onError: () => {
         if (cancelled) return;
@@ -123,6 +189,7 @@ export function SitePlayer({
     });
     return () => {
       cancelled = true;
+      clearResumeTimers();
       try {
         player.current?.destroy();
       } catch {
@@ -131,7 +198,9 @@ export function SitePlayer({
       player.current = null;
       host.remove();
     };
-  }, [videoId, attempt, retryKey]);
+  }, [videoId, attempt, retryKey, clearResumeTimers, scheduleBackgroundResume]);
+
+  useEffect(() => () => stopAudioKeepAlive(), []);
 
   // Progress clock.
   useEffect(() => {
@@ -192,8 +261,17 @@ export function SitePlayer({
           /* unsupported action in this browser */
         }
       };
-      setHandler("play", () => player.current?.playVideo());
-      setHandler("pause", () => player.current?.pauseVideo());
+      setHandler("play", () => {
+        wantPlayingRef.current = true;
+        if (audioModeRef.current) startAudioKeepAlive();
+        player.current?.playVideo();
+      });
+      setHandler("pause", () => {
+        wantPlayingRef.current = false;
+        clearResumeTimers();
+        stopAudioKeepAlive();
+        player.current?.pauseVideo();
+      });
       setHandler("seekbackward", (d) => {
         const p = player.current;
         if (!p) return;
@@ -219,7 +297,7 @@ export function SitePlayer({
     } catch {
       return undefined;
     }
-  }, [title, novelName, artwork, hasNext]);
+  }, [title, novelName, artwork, hasNext, clearResumeTimers]);
 
   useEffect(() => {
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
@@ -237,37 +315,75 @@ export function SitePlayer({
     }
   }, [playing, dur, time, speed]);
 
-  // When listening in audio mode and the screen locks or tab backgrounds, nudge resume once on browsers that allow it.
+  // Sync silent native <audio> keep-alive when switching between video and audio modes.
   useEffect(() => {
-    if (!audioMode || !playing) return;
-    let timer: number | undefined;
-    const onHide = () => {
+    if (audioMode && playing) startAudioKeepAlive();
+    else if (!audioMode) stopAudioKeepAlive();
+  }, [audioMode, playing]);
+
+  // When listening in audio mode and the screen locks or user switches apps, keep nudging resume
+  // (tracked via wantPlayingRef so transient PAUSED events never cancel the timers), and auto-resume
+  // on return if the OS forcibly suspended the iframe while backgrounded.
+  useEffect(() => {
+    if (!audioMode) return;
+    const onVisibility = () => {
       if (document.visibilityState === "hidden") {
-        timer = window.setTimeout(() => {
-          try {
-            player.current?.playVideo();
-          } catch {
-            /* ignore */
+        if (wantPlayingRef.current) {
+          startAudioKeepAlive();
+          scheduleBackgroundResume();
+        }
+      } else if (wantPlayingRef.current) {
+        try {
+          const p = player.current;
+          if (p && p.getPlayerState() !== YT_STATE.PLAYING) {
+            startAudioKeepAlive();
+            p.playVideo();
           }
-        }, 350);
+        } catch {
+          /* ignore */
+        }
       }
     };
-    document.addEventListener("visibilitychange", onHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onHide);
-      if (timer !== undefined) window.clearTimeout(timer);
+    const onReturn = () => {
+      if (!wantPlayingRef.current) return;
+      try {
+        const p = player.current;
+        if (p && p.getPlayerState() !== YT_STATE.PLAYING) {
+          startAudioKeepAlive();
+          p.playVideo();
+        }
+      } catch {
+        /* ignore */
+      }
     };
-  }, [audioMode, playing]);
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pageshow", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pageshow", onReturn);
+      window.removeEventListener("focus", onReturn);
+      clearResumeTimers();
+    };
+  }, [audioMode, scheduleBackgroundResume, clearResumeTimers]);
 
   useEffect(() => {
     if (!audioMode && pocket) setPocket(false);
-  }, [audioMode, pocket]);
+  }, [audioMode, pocket, setPocket]);
 
   const toggle = () => {
     const p = player.current;
     if (!p) return;
-    if (playing) p.pauseVideo();
-    else p.playVideo();
+    if (playing) {
+      wantPlayingRef.current = false;
+      clearResumeTimers();
+      stopAudioKeepAlive();
+      p.pauseVideo();
+    } else {
+      wantPlayingRef.current = true;
+      if (audioMode) startAudioKeepAlive();
+      p.playVideo();
+    }
     wake();
   };
   const jump = (by: number) => {
@@ -349,15 +465,15 @@ export function SitePlayer({
         ref={mount}
         aria-hidden
         className={cn(
-          "pointer-events-none absolute inset-x-0 -top-[60px] h-[calc(100%+120px)] [&_iframe]:h-full [&_iframe]:w-full [&>div]:h-full",
-          audioMode && "opacity-0",
+          "pointer-events-none absolute inset-x-0 -top-[60px] z-0 h-[calc(100%+120px)] [&_iframe]:h-full [&_iframe]:w-full [&>div]:h-full",
+          audioMode && "opacity-[0.01]",
         )}
       />
 
       {audioMode && (
         <div
           aria-label="Audio listening mode"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden bg-ink"
+          className="pointer-events-none absolute inset-0 z-[1] flex items-center justify-center overflow-hidden bg-ink"
         >
           <img
             src={artwork}
@@ -409,7 +525,7 @@ export function SitePlayer({
         aria-label={playing ? "Pause" : "Play"}
         onClick={toggle}
         onDoubleClick={toggleFull}
-        className="absolute inset-0 cursor-pointer"
+        className="absolute inset-0 z-[2] cursor-pointer"
       />
 
       {audioMode && !compact && !failed && (
@@ -430,7 +546,7 @@ export function SitePlayer({
           aria-label="Play"
           onClick={toggle}
           className={cn(
-            "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary text-primary-foreground shadow-xl transition hover:scale-105",
+            "absolute left-1/2 top-1/2 z-[3] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary text-primary-foreground shadow-xl transition hover:scale-105",
             compact ? "p-3" : "p-5",
           )}
         >
@@ -469,7 +585,7 @@ export function SitePlayer({
       {/* Site controls */}
       <div
         className={cn(
-          "absolute inset-x-0 bottom-0 bg-gradient-to-t from-background/95 via-background/70 to-transparent px-3 pb-2 pt-8 transition-opacity duration-300",
+          "absolute inset-x-0 bottom-0 z-[4] bg-gradient-to-t from-background/95 via-background/70 to-transparent px-3 pb-2 pt-8 transition-opacity duration-300",
           !audioMode && playing && idle ? "opacity-0" : "opacity-100",
         )}
       >
@@ -534,7 +650,12 @@ export function SitePlayer({
           {onModeChange && (
             <button
               type="button"
-              onClick={() => onModeChange(audioMode ? "video" : "audio")}
+              onClick={() => {
+                const next: PlaybackMode = audioMode ? "video" : "audio";
+                if (next === "audio") startAudioKeepAlive();
+                else stopAudioKeepAlive();
+                onModeChange(next);
+              }}
               aria-label={audioMode ? "Switch to video mode" : "Switch to audio mode"}
               className={cn(btn, "h-9 gap-1 px-2.5 text-xs font-medium")}
             >

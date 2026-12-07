@@ -16,6 +16,7 @@ const MODE_KEY = "nf-player-mode";
 let state: NowPlaying = null;
 let slot: HTMLElement | null = null;
 let mode: PlaybackMode = "video";
+let pocketOpen = false;
 let modeLoaded = false;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
@@ -38,6 +39,7 @@ export const playEpisode = (next: NonNullable<NowPlaying>) => {
 };
 export const stopPlayer = () => {
   state = null;
+  pocketOpen = false;
   emit();
 };
 export const getNowPlaying = () => state;
@@ -47,12 +49,29 @@ export const getPlaybackMode = (): PlaybackMode => {
 };
 export const setPlaybackMode = (next: PlaybackMode) => {
   modeLoaded = true;
-  if (mode === next) return;
+  const nextPocket = next === "video" ? false : pocketOpen;
+  if (mode === next && pocketOpen === nextPocket) return;
   mode = next;
+  pocketOpen = nextPocket;
   try {
     window.localStorage.setItem(MODE_KEY, next);
   } catch {
     /* restricted storage */
+  }
+  emit();
+};
+export const setPocketMode = (open: boolean) => {
+  modeLoaded = true;
+  const nextMode: PlaybackMode = open ? "audio" : mode;
+  if (pocketOpen === open && mode === nextMode) return;
+  pocketOpen = open;
+  if (mode !== nextMode) {
+    mode = nextMode;
+    try {
+      window.localStorage.setItem(MODE_KEY, nextMode);
+    } catch {
+      /* restricted storage */
+    }
   }
   emit();
 };
@@ -81,4 +100,10 @@ export const usePlaybackMode = () =>
     subscribe,
     () => getPlaybackMode(),
     () => "video" as PlaybackMode,
+  );
+export const usePocketMode = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => pocketOpen,
+    () => false,
   );

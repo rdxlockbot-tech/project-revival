@@ -35,12 +35,14 @@ import {
   getNowPlaying,
   playEpisode,
   setPlaybackMode,
+  setPocketMode,
   stopPlayer,
   setPlayerSlot,
   useNowPlaying,
   usePlaybackMode,
 } from "@/lib/now-playing";
-import { Headphones, Heart, Lock, Play, Video } from "lucide-react";
+import { startAudioKeepAlive, stopAudioKeepAlive } from "@/lib/audio-keepalive";
+import { Headphones, Heart, Lock, Moon, Play, Video } from "lucide-react";
 import { useMemberAccess } from "@/lib/membership";
 
 export const Route = createFileRoute("/_reader/novels/$slug")({
@@ -167,7 +169,10 @@ function NovelPage() {
               <button
                 type="button"
                 aria-pressed={mode === "video"}
-                onClick={() => setPlaybackMode("video")}
+                onClick={() => {
+                  stopAudioKeepAlive();
+                  setPlaybackMode("video");
+                }}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition",
                   mode === "video"
@@ -180,7 +185,10 @@ function NovelPage() {
               <button
                 type="button"
                 aria-pressed={mode === "audio"}
-                onClick={() => setPlaybackMode("audio")}
+                onClick={() => {
+                  startAudioKeepAlive();
+                  setPlaybackMode("audio");
+                }}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition",
                   mode === "audio"
@@ -191,12 +199,25 @@ function NovelPage() {
                 <Headphones className="h-3.5 w-3.5" /> Audio
               </button>
             </div>
-            {mode === "audio" && (
-              <p className="text-xs text-muted-foreground">
-                Audio mode on — tap Screen off for dark listening.
-              </p>
+            {ep && !epLocked && isPlayableId(ep.id) && (
+              <button
+                type="button"
+                onClick={() => {
+                  startAudioKeepAlive();
+                  if (!mine) start(shown);
+                  setPocketMode(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground transition hover:border-primary hover:text-primary"
+              >
+                <Moon className="h-3.5 w-3.5 text-primary" /> Screen off
+              </button>
             )}
           </div>
+          {mode === "audio" && (
+            <p className="mb-3 text-xs text-muted-foreground">
+              Use <span className="font-medium text-foreground">Screen off</span> instead of the power button so audio keeps playing; if you switch apps, resume from your notification bar.
+            </p>
+          )}
           <div className="gold-frame relative aspect-video overflow-hidden rounded-xl bg-ink">
             {/* The site-wide player docks over this box, so leaving the page never stops the episode. */}
             {ep && epLocked && (

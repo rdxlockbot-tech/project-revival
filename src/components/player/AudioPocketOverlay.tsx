@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Moon, Pause, Play } from "lucide-react";
+import { startAudioKeepAlive } from "@/lib/audio-keepalive";
 
 type WakeLockSentinelLike = { release: () => Promise<void> };
 
@@ -24,6 +25,7 @@ export function AudioPocketOverlay({ title, novelName, playing, onTogglePlay, on
 
   useEffect(() => {
     let active = true;
+    if (playing) startAudioKeepAlive();
     const requestLock = async () => {
       const nav = navigator as Navigator & {
         wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinelLike> };
@@ -47,6 +49,10 @@ export function AudioPocketOverlay({ title, novelName, playing, onTogglePlay, on
       lockRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (playing) startAudioKeepAlive();
+  }, [playing]);
 
   const handleSurfaceTap = () => {
     const now = Date.now();
@@ -76,6 +82,9 @@ export function AudioPocketOverlay({ title, novelName, playing, onTogglePlay, on
         </p>
       ) : null}
       <p className="mt-1 line-clamp-2 max-w-xs text-sm text-foreground/45">{title}</p>
+      <p className="mt-2 text-[11px] text-foreground/30">
+        {playing ? "Screen off mode active — audio playing" : "Paused"}
+      </p>
       {onTogglePlay ? (
         <button
           type="button"
@@ -91,6 +100,9 @@ export function AudioPocketOverlay({ title, novelName, playing, onTogglePlay, on
       ) : null}
       <p className="mt-10 text-xs text-foreground/35">
         {hint ? "Tap once more to wake screen" : "Double-tap anywhere to turn screen back on"}
+      </p>
+      <p className="mt-2 max-w-xs text-[11px] text-foreground/25">
+        Keep this screen open instead of pressing the power button so audio does not pause.
       </p>
     </div>,
     document.body,

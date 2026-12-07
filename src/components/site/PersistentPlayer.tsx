@@ -11,11 +11,14 @@ import { useMemberAccess } from "@/lib/membership";
 import {
   playEpisode,
   setPlaybackMode,
+  setPocketMode,
   stopPlayer,
   useNowPlaying,
   usePlaybackMode,
   usePlayerSlot,
+  usePocketMode,
 } from "@/lib/now-playing";
+import { startAudioKeepAlive } from "@/lib/audio-keepalive";
 
 type Box = { top: number; left: number; width: number; height: number };
 
@@ -23,8 +26,8 @@ export function PersistentPlayer() {
   const np = useNowPlaying();
   const slot = usePlayerSlot();
   const mode = usePlaybackMode();
+  const pocket = usePocketMode();
   const [box, setBox] = useState<Box | null>(null);
-  const [drivePocket, setDrivePocket] = useState(false);
   const { locked } = useMemberAccess();
 
   useLayoutEffect(() => {
@@ -114,6 +117,18 @@ export function PersistentPlayer() {
           </Link>
           <button
             type="button"
+            aria-label="Screen off audio mode"
+            title="Screen off"
+            onClick={() => {
+              startAudioKeepAlive();
+              setPocketMode(true);
+            }}
+            className="rounded p-1 hover:bg-muted hover:text-primary"
+          >
+            <Moon className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
             aria-label="Close player"
             onClick={stopPlayer}
             className="rounded p-1 hover:bg-muted"
@@ -137,18 +152,21 @@ export function PersistentPlayer() {
             {mode === "audio" && docked && (
               <button
                 type="button"
-                onClick={() => setDrivePocket(true)}
+                onClick={() => {
+                  startAudioKeepAlive();
+                  setPocketMode(true);
+                }}
                 className="absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-border bg-background/85 px-3 py-1.5 text-xs font-medium text-foreground backdrop-blur transition hover:border-primary hover:text-primary"
               >
                 <Moon className="h-3.5 w-3.5" /> Screen off
               </button>
             )}
-            {drivePocket && (
+            {pocket && (
               <AudioPocketOverlay
                 title={np.title}
                 novelName={np.novelName}
                 playing={true}
-                onClose={() => setDrivePocket(false)}
+                onClose={() => setPocketMode(false)}
               />
             )}
           </>
@@ -162,6 +180,8 @@ export function PersistentPlayer() {
             compact={!docked}
             mode={mode}
             onModeChange={setPlaybackMode}
+            pocketOpen={pocket}
+            onPocketChange={setPocketMode}
             hasNext={!!playNext}
             onStarted={listened}
             {...(playNext ? { onEnded: playNext } : {})}
