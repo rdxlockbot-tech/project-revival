@@ -11,6 +11,7 @@ import {
   episodeThumb,
   findPdfLink,
   formatDuration,
+  formatUploadedAt,
   formatViews,
   getCategory,
   getNovel,
@@ -42,7 +43,7 @@ import {
   usePlaybackMode,
 } from "@/lib/now-playing";
 import { startAudioKeepAlive, stopAudioKeepAlive } from "@/lib/audio-keepalive";
-import { Headphones, Heart, Lock, Moon, Play, Video } from "lucide-react";
+import { CalendarClock, Headphones, Heart, Lock, Moon, Play, Video } from "lucide-react";
 import { useMemberAccess } from "@/lib/membership";
 
 export const Route = createFileRoute("/_reader/novels/$slug")({
@@ -313,6 +314,11 @@ function NovelPage() {
                 <Eye className="h-4 w-4" /> {formatViews(stats?.views ?? 0)} listens
               </span>
               <span>{formatDuration(novel.duration)}</span>
+              {novel.lastAt && (
+                <span className="flex items-center gap-1">
+                  <CalendarClock className="h-4 w-4" /> Uploaded {formatUploadedAt(novel.lastAt)}
+                </span>
+              )}
               <span className="flex items-center gap-2">
                 <Stars value={rating?.avg ?? 0} />{" "}
                 {rating?.count ? `${rating.avg.toFixed(1)} (${rating.count})` : "No ratings yet"}
@@ -384,6 +390,11 @@ function NovelPage() {
                       {e.ep ? `Episode ${e.ep}` : `Part ${i + 1}`} · {formatDuration(e.d)}
                     </span>
                     <span className="line-clamp-2 text-sm">{e.t}</span>
+                    {e.at && (
+                      <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                        Uploaded {formatUploadedAt(e.at)}
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>

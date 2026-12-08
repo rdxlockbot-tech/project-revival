@@ -12,6 +12,8 @@ export type Episode = {
   v: number;
   /** Cover picture for non-YouTube parts (Google Drive, old TeraBox). */
   img?: string | null;
+  /** When the owner uploaded this part (ISO time, or YYYY-MM-DD when only the day is known). */
+  at?: string | null;
 };
 
 export type Novel = {
@@ -35,6 +37,8 @@ export type Novel = {
   coverColor?: string | null;
   /** Upload day (YYYY-MM-DD) of the newest part, when known. */
   last?: string | null;
+  /** Upload time of the newest part (same format as Episode.at), when known. */
+  lastAt?: string | null;
   /** Owner-chosen shelf; empty means the site decides (see shelfOf). */
   shelf?: Shelf | null;
 };
@@ -244,6 +248,7 @@ export function buildCatalog(o: CatalogOverrides): CatalogView {
       cover: row.cover_url?.trim() || null,
       coverColor: row.cover_color ?? null,
       last: existing?.last ?? null,
+      lastAt: existing?.lastAt ?? null,
       shelf: row.shelf ?? null,
       hidden: row.hidden,
     });
@@ -275,11 +280,17 @@ export function buildCatalog(o: CatalogOverrides): CatalogView {
                 (isDriveId(v.video_id) ? driveThumbUrl(driveFileId(v.video_id)) : null),
             }
           : {}),
+        ...(!owner && (v.published_at ?? v.created_at)
+          ? { at: v.published_at ?? v.created_at ?? null }
+          : {}),
       },
     ];
     touched.add(v.novel_slug);
     const day = (v.published_at ?? v.created_at ?? "").slice(0, 10);
     if (!owner && day && (!target.last || day > target.last)) target.last = day;
+    const at = v.published_at ?? v.created_at ?? "";
+    if (!owner && at && (!target.lastAt || (Date.parse(at) || 0) > (Date.parse(target.lastAt) || 0)))
+      target.lastAt = at;
     if (!owner)
       fresh.push({ slug: v.novel_slug, at: Date.parse(v.published_at ?? v.created_at ?? "") || 0 });
   }
@@ -493,6 +504,32 @@ export function formatDuration(seconds: number): string {
   const m = Math.floor((seconds % 3600) / 60);
   if (h > 0) return `${h}h ${m}m`;
   return `${m}m`;
+}
+
+/**
+ * Upload date and time for readers, always in Pakistan time so the server and
+ * every phone print the same text: "8 Dec 2026, 10:31 AM". A value that only
+ * knows the day prints the date alone.
+ */
+export function formatUploadedAt(value: string | null | undefined): string {
+  if (!value) return "";
+  const dayOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const at = new Date(dayOnly ? `${value}T00:00:00Z` : value);
+  if (Number.isNaN(at.getTime())) return "";
+  const date = at.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: dayOnly ? "UTC" : "Asia/Karachi",
+  });
+  if (dayOnly) return date;
+  const time = at.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "Asia/Karachi",
+  });
+  return `${date}, ${time}`;
 }
 
 export const CHANNEL_OWNER = {

@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, Eye, Headphones, Radio } from "lucide-react";
+import { CalendarClock, CheckCircle2, Eye, Headphones, Radio } from "lucide-react";
 import { BookCover } from "./BookCover";
-import { type Novel, formatViews, getCategory, shelfOf } from "@/lib/catalog";
+import { type Novel, formatUploadedAt, formatViews, getCategory, shelfOf } from "@/lib/catalog";
 
 export function NovelCard({ novel, rank }: { novel: Novel; rank?: number }) {
   const cat = novel.cats[0] ? getCategory(novel.cats[0]) : undefined;
@@ -61,6 +61,12 @@ export function NovelCard({ novel, rank }: { novel: Novel; rank?: number }) {
           </span>
           {cat && <span className="truncate text-primary/80">{cat.name.split(" ")[0]}</span>}
         </div>
+        {novel.lastAt && (
+          <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <CalendarClock className="h-3 w-3 shrink-0" />
+            <span className="truncate">{formatUploadedAt(novel.lastAt)}</span>
+          </p>
+        )}
       </div>
     </Link>
   );
