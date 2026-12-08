@@ -70,7 +70,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <InstallAppButton variant="gold" size="sm" className="hidden sm:inline-flex" />
+          <InstallAppButton dismissible variant="gold" size="sm" className="hidden sm:inline-flex" />
           {account ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -141,7 +141,7 @@ export function SiteHeader() {
         </div>
       </div>
       <div className="border-t border-border px-4 py-2 sm:hidden">
-        <InstallAppButton variant="gold" className="w-full" />
+        <InstallAppButton dismissible variant="gold" className="w-full" />
       </div>
       <nav
         className={cn(

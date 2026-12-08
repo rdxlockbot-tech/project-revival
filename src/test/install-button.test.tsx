@@ -52,4 +52,15 @@ describe("direct Install button", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(mocks.install).not.toHaveBeenCalled();
   });
+  it("lets the reader remove the Install button with the small cross, and keeps it removed", () => {
+    window.localStorage.removeItem("nf-install-hidden");
+    const first = render(<InstallAppButton dismissible />);
+    fireEvent.click(screen.getByRole("button", { name: "Hide install button" }));
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(mocks.install).not.toHaveBeenCalled();
+    first.unmount();
+    render(<InstallAppButton dismissible />);
+    expect(screen.queryByRole("button")).toBeNull();
+    window.localStorage.removeItem("nf-install-hidden");
+  });
 });
