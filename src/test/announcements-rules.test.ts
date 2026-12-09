@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { announcementIsEmpty } from "@/lib/announcements";
+import {
+  announcementIsEmpty,
+  latestAnnouncementAt,
+  unseenAnnouncements,
+} from "@/lib/announcements";
 import { lockCodeProblem } from "@/lib/owner-lock";
 
 describe("announcements", () => {
@@ -7,6 +11,19 @@ describe("announcements", () => {
     expect(announcementIsEmpty({ title: " ", body: "" })).toBe(true);
     expect(announcementIsEmpty({ body: "", hasAudio: true })).toBe(false);
     expect(announcementIsEmpty({ body: "Nayi novel" })).toBe(false);
+  });
+  it("notifies a reader about an announcement only once", () => {
+    const list = [{ created_at: "2026-12-09T05:00:00Z" }, { created_at: "2026-12-04T12:29:00Z" }];
+    expect(unseenAnnouncements(list, null)).toHaveLength(2);
+    const seenAt = latestAnnouncementAt(list);
+    expect(seenAt).toBe("2026-12-09T05:00:00Z");
+    expect(unseenAnnouncements(list, seenAt)).toHaveLength(0);
+  });
+  it("notifies again only for a newer announcement", () => {
+    const list = [{ created_at: "2026-12-09T05:00:00Z" }, { created_at: "2026-12-04T12:29:00Z" }];
+    expect(unseenAnnouncements(list, "2026-12-04T12:29:00Z")).toEqual([
+      { created_at: "2026-12-09T05:00:00Z" },
+    ]);
   });
 });
 describe("owner lock", () => {

@@ -1,6 +1,7 @@
-import { Megaphone, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Announcement } from "@/lib/announcements";
+import { useOwnerPhoto } from "@/lib/site-settings";
 
 export function AnnouncementCard({
   a,
@@ -11,12 +12,17 @@ export function AnnouncementCard({
   onDelete?: () => void;
   busy?: boolean;
 }) {
+  const ownerPhoto = useOwnerPhoto();
   return (
     <article className="gold-frame overflow-hidden rounded-2xl bg-card-grad">
       <header className="flex items-center gap-3 border-b border-border/60 px-5 py-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-gold text-primary-foreground">
-          <Megaphone className="h-5 w-5" />
-        </span>
+        <img
+          src={ownerPhoto}
+          alt="Nadia Nawaz"
+          width={48}
+          height={48}
+          className="size-12 shrink-0 rounded-full border border-primary/50 object-cover"
+        />
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg leading-tight">Nadia Nawaz</p>
           <p className="text-xs text-muted-foreground">

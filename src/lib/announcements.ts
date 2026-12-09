@@ -107,3 +107,67 @@ export async function deleteAnnouncement(
   const files = [a.image_path, a.audio_path].filter((p): p is string => !!p);
   if (files.length) await supabase.storage.from(ANNOUNCEMENT_BUCKET).remove(files);
 }
+
+/**
+ * Announcements a reader has not been notified about yet. Each one notifies once:
+ * only those newer than the last one already shown count.
+ */
+export function unseenAnnouncements<T extends Pick<Announcement, "created_at">>(
+  list: readonly T[],
+  seenAt: string | null,
+): T[] {
+  if (!seenAt) return [...list];
+  const seen = new Date(seenAt).getTime();
+  return list.filter((a) => new Date(a.created_at).getTime() > seen);
+}
+
+/** Newest announcement time in a list, or null when it is empty. */
+export function latestAnnouncementAt(
+  list: readonly Pick<Announcement, "created_at">[],
+): string | null {
+  let latest: string | null = null;
+  for (const a of list) {
+    if (!latest || new Date(a.created_at).getTime() > new Date(latest).getTime())
+      latest = a.created_at;
+  }
+  return latest;
+}
+
+const NEWS_SEEN_KEY = "nf-news-seen-at";
+const NEWS_SEEN_META = "nf_news_seen_at";
+
+const validTime = (value: unknown): string | null =>
+  typeof value === "string" && !Number.isNaN(new Date(value).getTime()) ? value : null;
+
+/** Reads how far this reader has been notified, from this browser and from their account. */
+export async function loadNewsSeenAt(): Promise<string | null> {
+  let local: string | null = null;
+  try {
+    local = validTime(window.localStorage.getItem(NEWS_SEEN_KEY));
+  } catch {
+    local = null;
+  }
+  try {
+    const { data } = await supabase.auth.getUser();
+    const remote = validTime(data.user?.user_metadata?.[NEWS_SEEN_META]);
+    if (!local) return remote;
+    if (!remote) return local;
+    return new Date(local).getTime() >= new Date(remote).getTime() ? local : remote;
+  } catch {
+    return local;
+  }
+}
+
+/** Remembers the position in this browser and on the account, so no device repeats it. */
+export async function saveNewsSeenAt(seenAt: string): Promise<void> {
+  try {
+    window.localStorage.setItem(NEWS_SEEN_KEY, seenAt);
+  } catch {
+    // Blocked storage: the account copy below still remembers it.
+  }
+  try {
+    await supabase.auth.updateUser({ data: { [NEWS_SEEN_META]: seenAt } });
+  } catch {
+    // Offline: the browser copy still prevents repeats on this device.
+  }
+}

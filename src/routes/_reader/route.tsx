@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { AnnouncementNotifier } from "@/components/announcements/AnnouncementNotifier";
 import { ReaderOnboardingGate } from "@/components/site/ReaderOnboardingGate";
 
 // Every reader page sits behind sign-in: the owner wants no browsing without an account.
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/_reader")({
     <>
       <Outlet />
       <ReaderOnboardingGate />
+      <AnnouncementNotifier />
     </>
   ),
 });
