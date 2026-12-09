@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Bell,
@@ -41,9 +41,11 @@ import { refreshCatalog } from "@/lib/admin-catalog";
 import { categories, totalNovels, totalVideos } from "@/lib/catalog";
 import {
   isUnseenPayment,
-  markPaymentNotificationsSeen,
+  latestPaidAt,
+  laterTime,
+  loadPaymentsSeenAt,
   paymentNotificationsQuery,
-  readSeenPaymentIds,
+  savePaymentsSeenAt,
 } from "@/lib/payment-notifications";
 
 const TABS = [
@@ -104,37 +106,45 @@ function AdminPage() {
   const { data: reviews } = useQuery(allReviewsQuery());
   const { data: feedback } = useQuery(feedbackQuery());
   const { data: paymentNotices } = useQuery(paymentNotificationsQuery());
-  const [seenPaymentIds, setSeenPaymentIds] = useState<string[]>(() => readSeenPaymentIds());
-  const previousPayments = useRef<Set<string> | null>(null);
+  // undefined = not loaded yet; null = the owner has never been alerted.
+  const [paymentsSeenAt, setPaymentsSeenAt] = useState<string | null | undefined>(undefined);
+  const [unseenPayments, setUnseenPayments] = useState<string[]>([]);
   const waiting = (reviews ?? []).filter((r) => !r.reply).length;
-  const unseenPayments = (paymentNotices ?? []).filter((payment) =>
-    isUnseenPayment(payment, seenPaymentIds),
-  );
 
   useEffect(() => {
-    const paid = (paymentNotices ?? []).filter((payment) => payment.status === "paid");
-    const ids = new Set(paid.map((payment) => payment.id));
-    if (previousPayments.current) {
-      const fresh = paid.filter((payment) => !previousPayments.current?.has(payment.id));
-      if (fresh.length === 1) {
-        toast.success(
-          `Payment received: ${fresh[0]?.currency} ${fresh[0]?.amount.toLocaleString()} for ${fresh[0]?.plan_name}.`,
-        );
-      } else if (fresh.length > 1) {
-        toast.success(`${fresh.length} new reader payments received.`);
-      }
+    let active = true;
+    void loadPaymentsSeenAt().then((value) => {
+      if (active) setPaymentsSeenAt(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Each completed payment alerts once, then is remembered so later logins stay quiet.
+  useEffect(() => {
+    if (paymentsSeenAt === undefined || !paymentNotices) return;
+    const fresh = paymentNotices.filter((payment) => isUnseenPayment(payment, paymentsSeenAt));
+    if (fresh.length === 0) return;
+    if (fresh.length === 1) {
+      toast.success(
+        `Payment received: ${fresh[0]?.currency} ${fresh[0]?.amount.toLocaleString()} for ${fresh[0]?.plan_name}.`,
+      );
+    } else {
+      toast.success(`${fresh.length} new reader payments received.`);
     }
-    previousPayments.current = ids;
-  }, [paymentNotices]);
+    const seenAt = laterTime(paymentsSeenAt, latestPaidAt(fresh));
+    if (!seenAt) return;
+    setPaymentsSeenAt(seenAt);
+    void savePaymentsSeenAt(seenAt);
+    if (tab !== "notifications") {
+      setUnseenPayments((prev) => [...new Set([...prev, ...fresh.map((payment) => payment.id)])]);
+    }
+  }, [paymentNotices, paymentsSeenAt, tab]);
 
   useEffect(() => {
-    if (tab !== "notifications") return;
-    const ids = (paymentNotices ?? [])
-      .filter((payment) => payment.status === "paid")
-      .map((payment) => payment.id);
-    markPaymentNotificationsSeen(ids);
-    setSeenPaymentIds(ids);
-  }, [paymentNotices, tab]);
+    if (tab === "notifications") setUnseenPayments([]);
+  }, [tab]);
 
   const onChanged = async () => {
     await refreshCatalog();

@@ -83,7 +83,8 @@ export function AnalyticsPanel() {
     .slice(0, 10)
     .map((x) => ({ ...x, name: title(x.slug) }));
   const paid = data.payments_by_status.find((p) => p.status === "paid");
-  const allPayments = data.payments_by_status.reduce((s, p) => s + Number(p.count), 0);
+  const paidStatuses = data.payments_by_status.filter((p) => p.status === "paid");
+  const paidRecent = data.recent_payments.filter((p) => p.status === "paid");
   const signups30 = data.signups.reduce((s, d) => s + Number(d.count), 0);
   const countries = data.countries.slice(0, 8).map((c) => ({
     name: c.code === "??" ? "Not set" : (countryName(c.code) ?? c.code),
@@ -114,9 +115,9 @@ export function AnalyticsPanel() {
       hint: "Of all readers",
     },
     {
-      label: "Payment success",
-      value: pct(paidCount, allPayments),
-      hint: `${n(paidCount)} of ${n(allPayments)}`,
+      label: "Payments received",
+      value: n(paidCount),
+      hint: "Completed payments",
     },
     {
       label: "Avg per paying reader",
@@ -230,11 +231,7 @@ export function AnalyticsPanel() {
           value={n(data.active_members)}
           hint={`${n(data.free_members)} free members`}
         />
-        <StatCard
-          label="Payment attempts"
-          value={n(allPayments)}
-          hint={`${n(allPayments - Number(paid?.count ?? 0))} not completed`}
-        />
+        <StatCard label="Payments received" value={n(paid?.count)} hint="Completed payments only" />
         <StatCard
           label="Reviews"
           value={n(data.reviews)}
@@ -450,12 +447,12 @@ export function AnalyticsPanel() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Payments by status">
+        <Card title="Payments received">
           <ul className="space-y-2 text-sm">
-            {data.payments_by_status.length === 0 && (
+            {paidStatuses.length === 0 && (
               <li className="text-muted-foreground">No payments yet.</li>
             )}
-            {data.payments_by_status.map((p) => (
+            {paidStatuses.map((p) => (
               <li
                 key={p.status}
                 className="flex justify-between rounded-lg border border-border px-3 py-2"
@@ -473,10 +470,8 @@ export function AnalyticsPanel() {
         </Card>
         <Card title="Latest payments">
           <ul className="space-y-2 text-sm">
-            {data.recent_payments.length === 0 && (
-              <li className="text-muted-foreground">No payments yet.</li>
-            )}
-            {data.recent_payments.map((p, i) => (
+            {paidRecent.length === 0 && <li className="text-muted-foreground">No payments yet.</li>}
+            {paidRecent.map((p, i) => (
               <li
                 key={i}
                 className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-lg border border-border px-3 py-2"
@@ -484,9 +479,7 @@ export function AnalyticsPanel() {
                 <span className="min-w-0 truncate">
                   <Users className="mr-1 inline h-3.5 w-3.5" />
                   {p.reader} · {p.plan}{" "}
-                  <span className="text-xs text-muted-foreground">
-                    ({p.status}, {shortDay(p.at)})
-                  </span>
+                  <span className="text-xs text-muted-foreground">({shortDay(p.at)})</span>
                 </span>
                 <span className="text-primary">
                   {p.currency} {n(p.amount)}
