@@ -46,6 +46,33 @@ export type Database = {
         }
         Relationships: []
       }
+      announcement_reactions: {
+        Row: {
+          announcement_id: string
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          announcement_id: string
+          created_at?: string
+          user_id?: string
+        }
+        Update: {
+          announcement_id?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcement_reactions_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "announcements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       announcements: {
         Row: {
           audio_path: string | null
@@ -754,6 +781,14 @@ export type Database = {
         Returns: {
           novel_slug: string
           views: number
+        }[]
+      }
+      get_announcement_loves: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          announcement_id: string
+          loves: number
+          mine: boolean
         }[]
       }
       get_latest_reviews: {

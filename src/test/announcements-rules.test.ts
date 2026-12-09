@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   announcementIsEmpty,
   latestAnnouncementAt,
+  toggledLove,
   unseenAnnouncements,
 } from "@/lib/announcements";
 import { lockCodeProblem } from "@/lib/owner-lock";
@@ -24,6 +25,12 @@ describe("announcements", () => {
     expect(unseenAnnouncements(list, "2026-12-04T12:29:00Z")).toEqual([
       { created_at: "2026-12-09T05:00:00Z" },
     ]);
+  });
+  it("lets each reader love a message once and take it back", () => {
+    const loved = toggledLove({ loves: 4, mine: false });
+    expect(loved).toEqual({ loves: 5, mine: true });
+    expect(toggledLove(loved)).toEqual({ loves: 4, mine: false });
+    expect(toggledLove(undefined)).toEqual({ loves: 1, mine: true });
   });
 });
 describe("owner lock", () => {

@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoveButton } from "@/components/announcements/LoveButton";
 import type { Announcement } from "@/lib/announcements";
 import { useOwnerPhoto } from "@/lib/site-settings";
 
@@ -61,6 +62,7 @@ export function AnnouncementCard({
             <audio controls preload="none" src={a.audioUrl} className="w-full" />
           </div>
         )}
+        <LoveButton announcementId={a.id} />
       </div>
     </article>
   );

@@ -15,6 +15,13 @@
       "when": 1796563248728,
       "tag": "0001_restrict_catalog_select_to_visible_or_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796791526456,
+      "tag": "0002_announcement_reactions",
+      "breakpoints": true
     }
   ]
 }

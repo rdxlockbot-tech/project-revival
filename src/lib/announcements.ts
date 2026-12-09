@@ -171,3 +171,52 @@ export async function saveNewsSeenAt(seenAt: string): Promise<void> {
     // Offline: the browser copy still prevents repeats on this device.
   }
 }
+
+export type LoveState = { loves: number; mine: boolean };
+export type LoveMap = Record<string, LoveState>;
+
+/** One love per reader per announcement: tapping adds it, tapping again takes it back. */
+export function toggledLove(current: LoveState | undefined): LoveState {
+  const now = current ?? { loves: 0, mine: false };
+  return now.mine
+    ? { loves: Math.max(0, now.loves - 1), mine: false }
+    : { loves: now.loves + 1, mine: true };
+}
+
+export const announcementLovesQuery = () =>
+  queryOptions({
+    queryKey: ["announcement-loves"],
+    refetchInterval: 60_000,
+    retry: false,
+    queryFn: async (): Promise<LoveMap> => {
+      const { data, error } = await supabase.rpc("get_announcement_loves");
+      if (error) throw error;
+      const map: LoveMap = {};
+      for (const row of data ?? []) {
+        map[row.announcement_id] = { loves: Number(row.loves), mine: Boolean(row.mine) };
+      }
+      return map;
+    },
+  });
+
+/** Adds the signed-in reader's love, or removes it when `loved` is false. */
+export async function setAnnouncementLove(announcementId: string, loved: boolean) {
+  if (loved) {
+    const { error } = await supabase
+      .from("announcement_reactions")
+      .upsert(
+        { announcement_id: announcementId },
+        { onConflict: "announcement_id,user_id", ignoreDuplicates: true },
+      );
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) throw new Error("Sign in first.");
+  const { error } = await supabase
+    .from("announcement_reactions")
+    .delete()
+    .eq("announcement_id", announcementId)
+    .eq("user_id", data.user.id);
+  if (error) throw new Error(error.message);
+}
